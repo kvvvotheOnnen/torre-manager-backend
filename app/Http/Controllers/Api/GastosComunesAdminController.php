@@ -9,6 +9,7 @@ use Features\GastosComunes\Domain\Entities\CambioCampoGastoComun;
 use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
+use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoMetricaGastoComun;
 use Features\GastosComunes\Domain\Entities\PuntoRecaudacionGastoComun;
@@ -18,6 +19,7 @@ use Features\GastosComunes\Domain\UseCases\GenerarBoletasGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\GuardarConfiguracionGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\GuardarPeriodoGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ListarHistorialGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\ListarPagosGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerConfiguracionGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerMetricasGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerPeriodoGastoComunUseCase;
@@ -34,6 +36,7 @@ final class GastosComunesAdminController extends Controller
         private readonly GenerarBoletasGastoComunUseCase $generarBoletas,
         private readonly ListarHistorialGastoComunUseCase $listarHistorial,
         private readonly ObtenerMetricasGastoComunUseCase $obtenerMetricas,
+        private readonly ListarPagosGastoComunUseCase $listarPagos,
     ) {}
 
     public function configuracion(Request $request): JsonResponse
@@ -151,6 +154,36 @@ final class GastosComunesAdminController extends Controller
         return response()->json($this->serializarMetricas($metricas));
     }
 
+    public function pagos(Request $request): JsonResponse
+    {
+        $periodo = $request->query('periodo');
+        $periodo = is_string($periodo) && $periodo !== '' ? $periodo : null;
+
+        if ($periodo !== null && ! $this->periodoValido($periodo)) {
+            return response()->json(['message' => 'El período debe tener formato YYYY-MM.'], 422);
+        }
+
+        $estado = $request->query('estado');
+        $estado = is_string($estado) && $estado !== '' ? $estado : null;
+
+        if ($estado !== null && ! in_array($estado, ['iniciado', 'aprobado', 'rechazado', 'cancelado'], true)) {
+            return response()->json(['message' => 'El estado de pago no es válido.'], 422);
+        }
+
+        $pagos = $this->listarPagos->execute(
+            $this->proyectoId($request),
+            $periodo,
+            $estado,
+        );
+
+        return response()->json([
+            'pagos' => array_map(
+                fn (PagoGastoComun $pago): array => $this->serializarPago($pago),
+                $pagos,
+            ),
+        ]);
+    }
+
     public function historial(Request $request): JsonResponse
     {
         $cambios = $this->listarHistorial->execute($this->proyectoId($request));
@@ -249,6 +282,34 @@ final class GastosComunesAdminController extends Controller
                 'total' => $configuracion->resumenAlicuotas()->total(),
                 'valido' => $configuracion->resumenAlicuotas()->valido(),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializarPago(PagoGastoComun $pago): array
+    {
+        return [
+            'id' => $pago->id(),
+            'boleta_id' => $pago->boletaId(),
+            'periodo' => $pago->periodo(),
+            'periodo_nombre' => $pago->periodoNombre(),
+            'unidad_principal_id' => $pago->unidadPrincipalId(),
+            'unidad_identificador' => $pago->unidadIdentificador(),
+            'agrupacion' => $pago->agrupacionNombre(),
+            'usuario' => $pago->usuarioNombre(),
+            'monto' => $pago->monto(),
+            'estado' => $pago->estado()->value,
+            'response_code' => $pago->responseCode(),
+            'estado_transbank' => $pago->estadoTransbank(),
+            'authorization_code' => $pago->authorizationCode(),
+            'payment_type_code' => $pago->paymentTypeCode(),
+            'installments_number' => $pago->installmentsNumber(),
+            'card_last4' => $pago->cardLast4(),
+            'transaccion_en' => $pago->transaccionEn(),
+            'pagado_en' => $pago->pagadoEn(),
+            'creado_en' => $pago->creadoEn(),
         ];
     }
 

@@ -6,6 +6,7 @@ use App\Models\BoletaGastoComun as BoletaGastoComunModel;
 use App\Models\ClasificacionUnidad;
 use App\Models\ConfiguracionGastoComun as ConfiguracionGastoComunModel;
 use App\Models\HistorialCambioGastoComun;
+use App\Models\PagoGastoComun as PagoGastoComunModel;
 use App\Models\PeriodoGastoComun as PeriodoGastoComunModel;
 use App\Models\TarifaGastoComunClasificacion;
 use App\Models\UnidadPrincipal;
@@ -16,14 +17,19 @@ use Features\GastosComunes\Domain\Entities\CambioCampoGastoComun;
 use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoBoletaGastoComun;
+use Features\GastosComunes\Domain\Entities\EstadoCuentaGastoComun;
+use Features\GastosComunes\Domain\Entities\EstadoPagoGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoPeriodoGastoComun;
 use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
+use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoMetricaGastoComun;
 use Features\GastosComunes\Domain\Entities\PuntoRecaudacionGastoComun;
+use Features\GastosComunes\Domain\Entities\ResultadoTransaccionWebpay;
 use Features\GastosComunes\Domain\Entities\ResumenAlicuotas;
 use Features\GastosComunes\Domain\Entities\TarifaClasificacionGastoComun;
 use Features\GastosComunes\Domain\Entities\UnidadCalculoGastoComun;
+use Features\GastosComunes\Domain\Exceptions\PagoGastoComunInvalidoException;
 use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -287,28 +293,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             ->orderByDesc('periodo_id')
             ->orderBy('unidad_principal_id')
             ->get()
-            ->map(fn (BoletaGastoComunModel $boleta): BoletaGastoComun => new BoletaGastoComun(
-                id: (string) $boleta->getKey(),
-                periodo: (string) $boleta->periodo?->periodo,
-                periodoNombre: $this->periodoNombre((string) $boleta->periodo?->periodo),
-                unidadPrincipalId: (string) $boleta->unidad_principal_id,
-                unidadIdentificador: (string) $boleta->unidadPrincipal?->identificador,
-                agrupacionNombre: $boleta->unidadPrincipal?->agrupacion?->nombre,
-                clasificacionId: $boleta->clasificacion_id !== null ? (string) $boleta->clasificacion_id : null,
-                clasificacionNombre: (string) ($boleta->clasificacion_nombre ?? 'Estándar'),
-                alicuota: (float) $boleta->alicuota,
-                cobroOrdinario: (int) $boleta->cobro_ordinario,
-                cobroExtraordinario: (int) $boleta->cobro_extraordinario,
-                cobroFondoReserva: (int) $boleta->cobro_fondo_reserva,
-                cobroConsumo: (int) $boleta->cobro_consumo,
-                montoUsoInstalaciones: (int) $boleta->monto_uso_instalaciones,
-                montoMultas: (int) $boleta->monto_multas,
-                saldoAnterior: (int) $boleta->saldo_anterior,
-                interesMora: (int) $boleta->interes_mora,
-                totalMes: (int) $boleta->total_mes,
-                totalAPagar: (int) $boleta->total_a_pagar,
-                estado: EstadoBoletaGastoComun::tryFrom((string) $boleta->estado) ?? EstadoBoletaGastoComun::Pendiente,
-            ))
+            ->map(fn (BoletaGastoComunModel $boleta): BoletaGastoComun => $this->aBoleta($boleta))
             ->all();
     }
 
@@ -406,6 +391,270 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         ];
     }
 
+    public function obtenerBoletaPagable(
+        string $boletaId,
+        string $proyectoId,
+        string $usuarioId,
+    ): BoletaGastoComun {
+        $modelo = BoletaGastoComunModel::query()
+            ->with(['periodo', 'unidadPrincipal.agrupacion', 'clasificacion'])
+            ->whereKey($boletaId)
+            ->where('estado', EstadoBoletaGastoComun::Pendiente->value)
+            ->whereHas('periodo', fn ($query) => $query->where('proyecto_id', $proyectoId))
+            ->whereHas('unidadPrincipal.vinculos', fn ($query) => $query
+                ->where('usuario_id', $usuarioId)
+                ->where('es_actual', true))
+            ->whereDoesntHave('pagos', fn ($query) => $query
+                ->where('estado', EstadoPagoGastoComun::Aprobado->value))
+            ->first();
+
+        if ($modelo === null) {
+            throw PagoGastoComunInvalidoException::becauseBoletaNoEncontrada();
+        }
+
+        return $this->aBoleta($modelo);
+    }
+
+    public function crearPagoIniciado(
+        string $boletaId,
+        string $proyectoId,
+        string $usuarioId,
+        string $buyOrder,
+        string $sessionId,
+        int $monto,
+    ): PagoGastoComun {
+        $pago = PagoGastoComunModel::query()->create([
+            'boleta_id' => $boletaId,
+            'proyecto_id' => $proyectoId,
+            'unidad_principal_id' => BoletaGastoComunModel::query()->whereKey($boletaId)->value('unidad_principal_id'),
+            'usuario_id' => $usuarioId,
+            'buy_order' => $buyOrder,
+            'session_id' => $sessionId,
+            'monto' => $monto,
+            'estado' => EstadoPagoGastoComun::Iniciado->value,
+        ]);
+
+        return $this->aPago($pago->load(['boleta.periodo', 'boleta.unidadPrincipal.agrupacion', 'usuario']));
+    }
+
+    public function actualizarPagoToken(string $pagoId, string $token, string $urlWebpay): void
+    {
+        PagoGastoComunModel::query()
+            ->whereKey($pagoId)
+            ->update([
+                'token_ws' => $token,
+                'url_webpay' => $urlWebpay,
+            ]);
+    }
+
+    public function obtenerPagoPorToken(string $token): ?PagoGastoComun
+    {
+        $pago = PagoGastoComunModel::query()
+            ->with(['boleta.periodo', 'boleta.unidadPrincipal.agrupacion', 'usuario'])
+            ->where('token_ws', $token)
+            ->first();
+
+        return $pago !== null ? $this->aPago($pago) : null;
+    }
+
+    public function obtenerUrlWebpayPorToken(string $token): ?string
+    {
+        $url = PagoGastoComunModel::query()
+            ->where('token_ws', $token)
+            ->value('url_webpay');
+
+        return $url !== null ? (string) $url : null;
+    }
+
+    public function marcarPagoAprobado(
+        string $pagoId,
+        ResultadoTransaccionWebpay $resultado,
+    ): PagoGastoComun {
+        DB::transaction(function () use ($pagoId, $resultado): void {
+            $pago = PagoGastoComunModel::query()->whereKey($pagoId)->lockForUpdate()->first();
+
+            if ($pago === null) {
+                throw PagoGastoComunInvalidoException::becausePagoNoEncontrado();
+            }
+
+            if ($pago->estado === EstadoPagoGastoComun::Aprobado->value) {
+                return;
+            }
+
+            $pago->fill([
+                'estado' => EstadoPagoGastoComun::Aprobado->value,
+                'response_code' => $resultado->responseCode(),
+                'estado_transbank' => $resultado->estadoTransbank(),
+                'authorization_code' => $resultado->authorizationCode(),
+                'payment_type_code' => $resultado->paymentTypeCode(),
+                'installments_number' => $resultado->installmentsNumber(),
+                'card_last4' => $resultado->cardLast4(),
+                'vci' => $resultado->vci(),
+                'transaccion_en' => $resultado->transaccionEn(),
+                'pagado_en' => now(),
+                'payload' => $resultado->payload(),
+            ]);
+            $pago->save();
+
+            BoletaGastoComunModel::query()
+                ->whereKey($pago->boleta_id)
+                ->update(['estado' => EstadoBoletaGastoComun::Pagada->value]);
+        });
+
+        $pago = PagoGastoComunModel::query()
+            ->with(['boleta.periodo', 'boleta.unidadPrincipal.agrupacion', 'usuario'])
+            ->findOrFail($pagoId);
+
+        return $this->aPago($pago);
+    }
+
+    public function marcarPagoFallido(
+        string $pagoId,
+        EstadoPagoGastoComun $estado,
+        ?ResultadoTransaccionWebpay $resultado = null,
+    ): PagoGastoComun {
+        $pago = PagoGastoComunModel::query()->findOrFail($pagoId);
+
+        $pago->fill([
+            'estado' => $estado->value,
+            'response_code' => $resultado?->responseCode(),
+            'estado_transbank' => $resultado?->estadoTransbank(),
+            'authorization_code' => $resultado?->authorizationCode(),
+            'payment_type_code' => $resultado?->paymentTypeCode(),
+            'installments_number' => $resultado?->installmentsNumber(),
+            'card_last4' => $resultado?->cardLast4(),
+            'vci' => $resultado?->vci(),
+            'transaccion_en' => $resultado?->transaccionEn(),
+            'payload' => $resultado?->payload(),
+        ]);
+        $pago->save();
+
+        return $this->aPago($pago->load(['boleta.periodo', 'boleta.unidadPrincipal.agrupacion', 'usuario']));
+    }
+
+    public function listarPagosAdmin(
+        string $proyectoId,
+        ?string $periodo = null,
+        ?string $estado = null,
+    ): array {
+        $consulta = PagoGastoComunModel::query()
+            ->with(['boleta.periodo', 'boleta.unidadPrincipal.agrupacion', 'usuario'])
+            ->where('proyecto_id', $proyectoId)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if ($periodo !== null && $periodo !== '') {
+            $consulta->whereHas('boleta.periodo', fn ($query) => $query->where('periodo', $periodo));
+        }
+
+        if ($estado !== null && $estado !== '') {
+            $consulta->where('estado', $estado);
+        }
+
+        return $consulta
+            ->limit(200)
+            ->get()
+            ->map(fn (PagoGastoComunModel $pago): PagoGastoComun => $this->aPago($pago))
+            ->all();
+    }
+
+    public function listarPagosResidente(string $usuarioId, string $proyectoId): array
+    {
+        $unidades = $this->unidadesDeUsuario($usuarioId, $proyectoId);
+
+        if ($unidades === []) {
+            return [];
+        }
+
+        return PagoGastoComunModel::query()
+            ->with(['boleta.periodo', 'boleta.unidadPrincipal.agrupacion', 'usuario'])
+            ->where('proyecto_id', $proyectoId)
+            ->whereIn('unidad_principal_id', $unidades)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(fn (PagoGastoComunModel $pago): PagoGastoComun => $this->aPago($pago))
+            ->all();
+    }
+
+    public function obtenerEstadoCuenta(string $usuarioId, string $proyectoId): EstadoCuentaGastoComun
+    {
+        $boletas = $this->listarBoletasDeUsuario($usuarioId, $proyectoId);
+        $pagos = $this->listarPagosResidente($usuarioId, $proyectoId);
+        $unidades = $this->unidadesDeUsuario($usuarioId, $proyectoId);
+
+        $ultimoPeriodo = PeriodoGastoComunModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereHas('boletas')
+            ->max('periodo');
+
+        $multasTotal = 0;
+        $multasDetalle = [];
+
+        if ($unidades !== []) {
+            $boletasConMulta = BoletaGastoComunModel::query()
+                ->with(['periodo'])
+                ->whereIn('unidad_principal_id', $unidades)
+                ->where('monto_multas', '>', 0)
+                ->get();
+
+            foreach ($boletasConMulta as $boleta) {
+                $monto = (int) $boleta->monto_multas;
+                $multasTotal += $monto;
+                $detalles = is_array($boleta->detalle_multas)
+                    ? implode(', ', array_map('strval', $boleta->detalle_multas))
+                    : 'Multa registrada';
+
+                $multasDetalle[] = [
+                    'descripcion' => $detalles !== '' ? $detalles : 'Multa registrada',
+                    'monto' => $monto,
+                    'periodo' => (string) $boleta->periodo?->periodo,
+                ];
+            }
+        }
+
+        $atrasos = [];
+
+        if ($ultimoPeriodo !== null) {
+            $atrasos = array_values(array_filter(
+                $boletas,
+                static fn (BoletaGastoComun $boleta): bool => $boleta->estado() === EstadoBoletaGastoComun::Pendiente
+                    && $boleta->periodo() < $ultimoPeriodo,
+            ));
+        }
+
+        $atrasosTotal = array_sum(array_map(
+            static fn (BoletaGastoComun $boleta): int => $boleta->totalAPagar(),
+            $atrasos,
+        ));
+
+        $totalPendiente = array_sum(array_map(
+            static fn (BoletaGastoComun $boleta): int => $boleta->estado() === EstadoBoletaGastoComun::Pendiente
+                ? $boleta->totalAPagar()
+                : 0,
+            $boletas,
+        ));
+
+        $totalPagado = array_sum(array_map(
+            static fn (PagoGastoComun $pago): int => $pago->estado() === EstadoPagoGastoComun::Aprobado
+                ? $pago->monto()
+                : 0,
+            $pagos,
+        ));
+
+        return new EstadoCuentaGastoComun(
+            boletas: $boletas,
+            pagos: $pagos,
+            multasTotal: $multasTotal,
+            multasDetalle: $multasDetalle,
+            atrasos: $atrasos,
+            atrasosTotal: $atrasosTotal,
+            totalPendiente: $totalPendiente,
+            totalPagado: $totalPagado,
+        );
+    }
+
     public function registrarCambio(
         string $proyectoId,
         ?string $usuarioId,
@@ -448,6 +697,76 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         }
 
         return $cambios;
+    }
+
+    private function aBoleta(BoletaGastoComunModel $boleta): BoletaGastoComun
+    {
+        return new BoletaGastoComun(
+            id: (string) $boleta->getKey(),
+            periodo: (string) $boleta->periodo?->periodo,
+            periodoNombre: $this->periodoNombre((string) $boleta->periodo?->periodo),
+            unidadPrincipalId: (string) $boleta->unidad_principal_id,
+            unidadIdentificador: (string) $boleta->unidadPrincipal?->identificador,
+            agrupacionNombre: $boleta->unidadPrincipal?->agrupacion?->nombre,
+            clasificacionId: $boleta->clasificacion_id !== null ? (string) $boleta->clasificacion_id : null,
+            clasificacionNombre: (string) ($boleta->clasificacion_nombre ?? 'Estándar'),
+            alicuota: (float) $boleta->alicuota,
+            cobroOrdinario: (int) $boleta->cobro_ordinario,
+            cobroExtraordinario: (int) $boleta->cobro_extraordinario,
+            cobroFondoReserva: (int) $boleta->cobro_fondo_reserva,
+            cobroConsumo: (int) $boleta->cobro_consumo,
+            montoUsoInstalaciones: (int) $boleta->monto_uso_instalaciones,
+            montoMultas: (int) $boleta->monto_multas,
+            saldoAnterior: (int) $boleta->saldo_anterior,
+            interesMora: (int) $boleta->interes_mora,
+            totalMes: (int) $boleta->total_mes,
+            totalAPagar: (int) $boleta->total_a_pagar,
+            estado: EstadoBoletaGastoComun::tryFrom((string) $boleta->estado) ?? EstadoBoletaGastoComun::Pendiente,
+        );
+    }
+
+    private function aPago(PagoGastoComunModel $pago): PagoGastoComun
+    {
+        $boleta = $pago->boleta;
+        $unidad = $boleta?->unidadPrincipal;
+
+        return new PagoGastoComun(
+            id: (string) $pago->getKey(),
+            boletaId: (string) $pago->boleta_id,
+            periodo: (string) $boleta?->periodo?->periodo,
+            periodoNombre: $this->periodoNombre((string) $boleta?->periodo?->periodo),
+            unidadPrincipalId: (string) $pago->unidad_principal_id,
+            unidadIdentificador: (string) ($unidad?->identificador ?? ''),
+            agrupacionNombre: $unidad?->agrupacion?->nombre,
+            usuarioId: $pago->usuario_id !== null ? (string) $pago->usuario_id : null,
+            usuarioNombre: $pago->usuario?->nombre,
+            monto: (int) $pago->monto,
+            estado: EstadoPagoGastoComun::tryFrom((string) $pago->estado) ?? EstadoPagoGastoComun::Iniciado,
+            responseCode: $pago->response_code !== null ? (int) $pago->response_code : null,
+            estadoTransbank: $pago->estado_transbank,
+            authorizationCode: $pago->authorization_code,
+            paymentTypeCode: $pago->payment_type_code,
+            installmentsNumber: $pago->installments_number !== null ? (int) $pago->installments_number : null,
+            cardLast4: $pago->card_last4,
+            vci: $pago->vci,
+            transaccionEn: $pago->transaccion_en?->format(DateTimeInterface::ATOM),
+            pagadoEn: $pago->pagado_en?->format(DateTimeInterface::ATOM),
+            creadoEn: $pago->created_at?->format(DateTimeInterface::ATOM) ?? '',
+        );
+    }
+
+    /** @return string[] */
+    private function unidadesDeUsuario(string $usuarioId, string $proyectoId): array
+    {
+        return UnidadUsuario::query()
+            ->where('usuario_id', $usuarioId)
+            ->where('es_actual', true)
+            ->whereHas('unidadPrincipal.agrupacion', fn ($query) => $query->where('proyecto_id', $proyectoId))
+            ->pluck('unidad_principal_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /** @return array<string, int> */

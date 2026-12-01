@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class BoletaGastoComun extends Model
 {
@@ -62,5 +63,10 @@ final class BoletaGastoComun extends Model
     public function clasificacion(): BelongsTo
     {
         return $this->belongsTo(ClasificacionUnidad::class, 'clasificacion_id');
+    }
+
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(PagoGastoComun::class, 'boleta_id');
     }
 }

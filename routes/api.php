@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\GastosComunesResidenteController;
 use App\Http\Controllers\Api\InfraestructuraController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\NotificacionesController;
+use App\Http\Controllers\Api\PagoWebpayController;
 use App\Http\Controllers\Api\PaqueteriaController;
 use App\Http\Controllers\Api\RegistroResidenteController;
 use App\Http\Controllers\Api\ResidenteController;
@@ -21,6 +22,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
+
+Route::get('pagos/webpay/redirigir/{token}', [PagoWebpayController::class, 'redirigir']);
+Route::match(['get', 'post'], 'pagos/webpay/retorno', [PagoWebpayController::class, 'retorno']);
 
 Route::middleware('throttle:30,1')->prefix('registro')->group(function (): void {
     Route::get('proyectos', [RegistroResidenteController::class, 'proyectos']);
@@ -57,6 +61,12 @@ Route::middleware(['auth:sanctum', 'role.proyecto:residente,propietario'])->pref
 
 Route::middleware(['auth:sanctum', 'puede:gastos.ver_propio'])->prefix('residente/gastos-comunes')->group(function (): void {
     Route::get('boletas', [GastosComunesResidenteController::class, 'boletas']);
+    Route::get('estado-cuenta', [GastosComunesResidenteController::class, 'estadoCuenta']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:gastos.pagar'])->prefix('residente/gastos-comunes')->group(function (): void {
+    Route::post('boletas/{boleta}/pagar', [GastosComunesResidenteController::class, 'pagar'])
+        ->whereNumber('boleta');
 });
 
 Route::middleware(['auth:sanctum', 'puede:gastos.configurar'])->prefix('admin/gastos-comunes')->group(function (): void {
@@ -79,6 +89,10 @@ Route::middleware(['auth:sanctum', 'puede:gastos.ver_historial'])->prefix('admin
 
 Route::middleware(['auth:sanctum', 'puede:gastos.ver_metricas'])->prefix('admin/gastos-comunes')->group(function (): void {
     Route::get('metricas', [GastosComunesAdminController::class, 'metricas']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:gastos.ver_pagos'])->prefix('admin/gastos-comunes')->group(function (): void {
+    Route::get('pagos', [GastosComunesAdminController::class, 'pagos']);
 });
 
 Route::middleware(['auth:sanctum', 'puede:paqueteria.ver'])->group(function (): void {
