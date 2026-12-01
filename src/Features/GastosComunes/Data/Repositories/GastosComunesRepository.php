@@ -17,7 +17,10 @@ use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoBoletaGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoPeriodoGastoComun;
+use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
+use Features\GastosComunes\Domain\Entities\PeriodoMetricaGastoComun;
+use Features\GastosComunes\Domain\Entities\PuntoRecaudacionGastoComun;
 use Features\GastosComunes\Domain\Entities\ResumenAlicuotas;
 use Features\GastosComunes\Domain\Entities\TarifaClasificacionGastoComun;
 use Features\GastosComunes\Domain\Entities\UnidadCalculoGastoComun;
@@ -307,6 +310,100 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
                 estado: EstadoBoletaGastoComun::tryFrom((string) $boleta->estado) ?? EstadoBoletaGastoComun::Pendiente,
             ))
             ->all();
+    }
+
+    public function obtenerMetricas(
+        string $proyectoId,
+        ?string $periodo = null,
+        int $limiteSerie = 6,
+    ): MetricasGastoComun {
+        $periodosModelo = PeriodoGastoComunModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereHas('boletas')
+            ->orderByDesc('periodo')
+            ->get(['periodo']);
+
+        $periodos = $periodosModelo
+            ->map(fn (PeriodoGastoComunModel $modelo): PeriodoMetricaGastoComun => new PeriodoMetricaGastoComun(
+                periodo: (string) $modelo->periodo,
+                nombre: $this->periodoNombre((string) $modelo->periodo),
+            ))
+            ->all();
+
+        $seleccionado = $periodo !== null
+            ? $periodosModelo->firstWhere('periodo', $periodo)?->periodo
+            : null;
+        $seleccionado ??= $periodosModelo->first()?->periodo;
+
+        $datos = $this->datosMetricasPeriodo($proyectoId, $seleccionado);
+
+        $recaudacion = [];
+
+        foreach ($periodosModelo->take($limiteSerie)->reverse() as $modelo) {
+            $punto = $this->datosMetricasPeriodo($proyectoId, (string) $modelo->periodo);
+            $recaudacion[] = new PuntoRecaudacionGastoComun(
+                periodo: (string) $modelo->periodo,
+                nombre: $this->periodoNombre((string) $modelo->periodo),
+                montoRecaudado: $punto['monto_recaudado'],
+                unidadesPagadas: $punto['unidades_pagadas'],
+                totalUnidades: $punto['total_unidades'],
+            );
+        }
+
+        return new MetricasGastoComun(
+            periodoSeleccionado: $seleccionado,
+            periodoNombre: $seleccionado !== null ? $this->periodoNombre($seleccionado) : null,
+            totalUnidades: $datos['total_unidades'],
+            unidadesPagadas: $datos['unidades_pagadas'],
+            porcentajePagado: $datos['porcentaje_pagado'],
+            montoRecaudado: $datos['monto_recaudado'],
+            montoEmitido: $datos['monto_emitido'],
+            periodos: $periodos,
+            recaudacion: $recaudacion,
+        );
+    }
+
+    /**
+     * @return array{total_unidades: int, unidades_pagadas: int, porcentaje_pagado: float, monto_recaudado: int, monto_emitido: int}
+     */
+    private function datosMetricasPeriodo(string $proyectoId, ?string $periodo): array
+    {
+        if ($periodo === null) {
+            $totalUnidades = UnidadPrincipal::query()
+                ->whereHas('agrupacion', fn ($query) => $query->where('proyecto_id', $proyectoId))
+                ->count();
+
+            return [
+                'total_unidades' => $totalUnidades,
+                'unidades_pagadas' => 0,
+                'porcentaje_pagado' => 0.0,
+                'monto_recaudado' => 0,
+                'monto_emitido' => 0,
+            ];
+        }
+
+        $boletas = BoletaGastoComunModel::query()
+            ->whereHas('periodo', fn ($query) => $query
+                ->where('proyecto_id', $proyectoId)
+                ->where('periodo', $periodo))
+            ->get(['estado', 'total_a_pagar']);
+
+        $totalUnidades = $boletas->count();
+        $pagadas = $boletas->where('estado', EstadoBoletaGastoComun::Pagada->value);
+        $unidadesPagadas = $pagadas->count();
+        $montoRecaudado = (int) $pagadas->sum('total_a_pagar');
+        $montoEmitido = (int) $boletas->sum('total_a_pagar');
+        $porcentaje = $totalUnidades > 0
+            ? round($unidadesPagadas / $totalUnidades * 100, 2)
+            : 0.0;
+
+        return [
+            'total_unidades' => $totalUnidades,
+            'unidades_pagadas' => $unidadesPagadas,
+            'porcentaje_pagado' => $porcentaje,
+            'monto_recaudado' => $montoRecaudado,
+            'monto_emitido' => $montoEmitido,
+        ];
     }
 
     public function registrarCambio(

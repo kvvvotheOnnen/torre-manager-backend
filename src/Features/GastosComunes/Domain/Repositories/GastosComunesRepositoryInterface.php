@@ -5,6 +5,7 @@ namespace Features\GastosComunes\Domain\Repositories;
 use Features\GastosComunes\Domain\Entities\BoletaGastoComun;
 use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
+use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
 use Features\GastosComunes\Domain\Entities\UnidadCalculoGastoComun;
 
@@ -44,6 +45,12 @@ interface GastosComunesRepositoryInterface
 
     /** @return BoletaGastoComun[] */
     public function listarBoletasDeUsuario(string $usuarioId, string $proyectoId): array;
+
+    public function obtenerMetricas(
+        string $proyectoId,
+        ?string $periodo = null,
+        int $limiteSerie = 6,
+    ): MetricasGastoComun;
 
     /**
      * @param  array<string, mixed>  $datos

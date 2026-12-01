@@ -50,6 +50,7 @@ return [
             'gastos.configurar',
             'gastos.generar',
             'gastos.ver_historial',
+            'gastos.ver_metricas',
         ],
         'control_acceso' => [
             'control_acceso.bitacora',

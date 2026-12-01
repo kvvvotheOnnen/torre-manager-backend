@@ -30,6 +30,7 @@ return [
             'gastos.configurar',
             'gastos.generar',
             'gastos.ver_historial',
+            'gastos.ver_metricas',
             'residentes.gestionar',
             'asistente.gestionar',
             'paqueteria.ver',

@@ -8,7 +8,10 @@ use App\Http\Requests\GastosComunes\GuardarPeriodoGastoComunRequest;
 use Features\GastosComunes\Domain\Entities\CambioCampoGastoComun;
 use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
+use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
+use Features\GastosComunes\Domain\Entities\PeriodoMetricaGastoComun;
+use Features\GastosComunes\Domain\Entities\PuntoRecaudacionGastoComun;
 use Features\GastosComunes\Domain\Entities\TarifaClasificacionGastoComun;
 use Features\GastosComunes\Domain\Exceptions\ConfiguracionGastoComunInvalidaException;
 use Features\GastosComunes\Domain\UseCases\GenerarBoletasGastoComunUseCase;
@@ -16,6 +19,7 @@ use Features\GastosComunes\Domain\UseCases\GuardarConfiguracionGastoComunUseCase
 use Features\GastosComunes\Domain\UseCases\GuardarPeriodoGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ListarHistorialGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerConfiguracionGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\ObtenerMetricasGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerPeriodoGastoComunUseCase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +33,7 @@ final class GastosComunesAdminController extends Controller
         private readonly GuardarPeriodoGastoComunUseCase $guardarPeriodo,
         private readonly GenerarBoletasGastoComunUseCase $generarBoletas,
         private readonly ListarHistorialGastoComunUseCase $listarHistorial,
+        private readonly ObtenerMetricasGastoComunUseCase $obtenerMetricas,
     ) {}
 
     public function configuracion(Request $request): JsonResponse
@@ -129,6 +134,23 @@ final class GastosComunesAdminController extends Controller
         ]);
     }
 
+    public function metricas(Request $request): JsonResponse
+    {
+        $periodo = $request->query('periodo');
+        $periodo = is_string($periodo) && $periodo !== '' ? $periodo : null;
+
+        if ($periodo !== null && ! $this->periodoValido($periodo)) {
+            return response()->json(['message' => 'El período debe tener formato YYYY-MM.'], 422);
+        }
+
+        $metricas = $this->obtenerMetricas->execute(
+            $this->proyectoId($request),
+            $periodo,
+        );
+
+        return response()->json($this->serializarMetricas($metricas));
+    }
+
     public function historial(Request $request): JsonResponse
     {
         $cambios = $this->listarHistorial->execute($this->proyectoId($request));
@@ -165,6 +187,41 @@ final class GastosComunesAdminController extends Controller
     private function periodoValido(string $periodo): bool
     {
         return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periodo) === 1;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializarMetricas(MetricasGastoComun $metricas): array
+    {
+        return [
+            'periodos' => array_map(
+                static fn (PeriodoMetricaGastoComun $periodo): array => [
+                    'periodo' => $periodo->periodo(),
+                    'nombre' => $periodo->nombre(),
+                ],
+                $metricas->periodos(),
+            ),
+            'periodo_seleccionado' => $metricas->periodoSeleccionado(),
+            'periodo_nombre' => $metricas->periodoNombre(),
+            'metricas' => [
+                'total_unidades' => $metricas->totalUnidades(),
+                'unidades_pagadas' => $metricas->unidadesPagadas(),
+                'porcentaje_pagado' => $metricas->porcentajePagado(),
+                'monto_recaudado' => $metricas->montoRecaudado(),
+                'monto_emitido' => $metricas->montoEmitido(),
+            ],
+            'recaudacion' => array_map(
+                static fn (PuntoRecaudacionGastoComun $punto): array => [
+                    'periodo' => $punto->periodo(),
+                    'nombre' => $punto->nombre(),
+                    'monto_recaudado' => $punto->montoRecaudado(),
+                    'unidades_pagadas' => $punto->unidadesPagadas(),
+                    'total_unidades' => $punto->totalUnidades(),
+                ],
+                $metricas->recaudacion(),
+            ),
+        ];
     }
 
     /**

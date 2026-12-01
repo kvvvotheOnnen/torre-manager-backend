@@ -77,6 +77,10 @@ Route::middleware(['auth:sanctum', 'puede:gastos.ver_historial'])->prefix('admin
     Route::get('historial', [GastosComunesAdminController::class, 'historial']);
 });
 
+Route::middleware(['auth:sanctum', 'puede:gastos.ver_metricas'])->prefix('admin/gastos-comunes')->group(function (): void {
+    Route::get('metricas', [GastosComunesAdminController::class, 'metricas']);
+});
+
 Route::middleware(['auth:sanctum', 'puede:paqueteria.ver'])->group(function (): void {
     Route::get('paqueteria', [PaqueteriaController::class, 'index']);
 });
