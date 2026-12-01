@@ -21,4 +21,9 @@ class ClasificacionUnidad extends Model
     {
         return $this->hasMany(UnidadPrincipal::class, 'clasificacion_id');
     }
+
+    public function tarifasGastoComun(): HasMany
+    {
+        return $this->hasMany(TarifaGastoComunClasificacion::class, 'clasificacion_id');
+    }
 }

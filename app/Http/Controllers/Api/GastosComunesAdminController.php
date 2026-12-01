@@ -1,0 +1,209 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\GastosComunes\GuardarConfiguracionGastoComunRequest;
+use App\Http\Requests\GastosComunes\GuardarPeriodoGastoComunRequest;
+use Features\GastosComunes\Domain\Entities\CambioGastoComun;
+use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
+use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
+use Features\GastosComunes\Domain\Entities\TarifaClasificacionGastoComun;
+use Features\GastosComunes\Domain\Exceptions\ConfiguracionGastoComunInvalidaException;
+use Features\GastosComunes\Domain\UseCases\GenerarBoletasGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\GuardarConfiguracionGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\GuardarPeriodoGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\ListarHistorialGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\ObtenerConfiguracionGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\ObtenerPeriodoGastoComunUseCase;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class GastosComunesAdminController extends Controller
+{
+    public function __construct(
+        private readonly ObtenerConfiguracionGastoComunUseCase $obtenerConfiguracion,
+        private readonly GuardarConfiguracionGastoComunUseCase $guardarConfiguracion,
+        private readonly ObtenerPeriodoGastoComunUseCase $obtenerPeriodo,
+        private readonly GuardarPeriodoGastoComunUseCase $guardarPeriodo,
+        private readonly GenerarBoletasGastoComunUseCase $generarBoletas,
+        private readonly ListarHistorialGastoComunUseCase $listarHistorial,
+    ) {}
+
+    public function configuracion(Request $request): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+
+        return response()->json([
+            'configuracion' => $this->serializarConfiguracion(
+                $this->obtenerConfiguracion->execute($proyectoId),
+            ),
+        ]);
+    }
+
+    public function guardarConfiguracion(GuardarConfiguracionGastoComunRequest $request): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+        $datos = $request->validated();
+
+        $configuracion = $this->guardarConfiguracion->execute(
+            $proyectoId,
+            (string) $request->user()->getAuthIdentifier(),
+            [
+                'dia_generacion' => (int) $datos['dia_generacion'],
+                'tasa_fondo_reserva' => (float) $datos['tasa_fondo_reserva'],
+                'tasa_interes_mora' => (float) $datos['tasa_interes_mora'],
+                'tarifa_m3_agua_caliente' => (float) $datos['tarifa_m3_agua_caliente'],
+                'tarifas' => array_map(
+                    static fn (array $tarifa): array => [
+                        'clasificacion_id' => $tarifa['clasificacion_id'] !== null
+                            ? (string) $tarifa['clasificacion_id']
+                            : null,
+                        'alicuota' => (float) $tarifa['alicuota'],
+                    ],
+                    (array) $datos['tarifas'],
+                ),
+            ],
+        );
+
+        return response()->json([
+            'configuracion' => $this->serializarConfiguracion($configuracion),
+        ]);
+    }
+
+    public function periodo(Request $request, string $periodo): JsonResponse
+    {
+        if (! $this->periodoValido($periodo)) {
+            return response()->json(['message' => 'El período debe tener formato YYYY-MM.'], 422);
+        }
+
+        return response()->json([
+            'periodo' => $this->serializarPeriodo(
+                $this->obtenerPeriodo->execute($this->proyectoId($request), $periodo),
+            ),
+        ]);
+    }
+
+    public function guardarPeriodo(GuardarPeriodoGastoComunRequest $request, string $periodo): JsonResponse
+    {
+        if (! $this->periodoValido($periodo)) {
+            return response()->json(['message' => 'El período debe tener formato YYYY-MM.'], 422);
+        }
+
+        try {
+            $guardado = $this->guardarPeriodo->execute(
+                $this->proyectoId($request),
+                $periodo,
+                (string) $request->user()->getAuthIdentifier(),
+                $request->validated(),
+            );
+        } catch (ConfiguracionGastoComunInvalidaException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json([
+            'periodo' => $this->serializarPeriodo($guardado),
+        ]);
+    }
+
+    public function generar(Request $request, string $periodo): JsonResponse
+    {
+        if (! $this->periodoValido($periodo)) {
+            return response()->json(['message' => 'El período debe tener formato YYYY-MM.'], 422);
+        }
+
+        try {
+            $generado = $this->generarBoletas->execute(
+                $this->proyectoId($request),
+                $periodo,
+                (string) $request->user()->getAuthIdentifier(),
+            );
+        } catch (ConfiguracionGastoComunInvalidaException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json([
+            'periodo' => $this->serializarPeriodo($generado),
+            'boletas_generadas' => $generado->boletasGeneradas(),
+        ]);
+    }
+
+    public function historial(Request $request): JsonResponse
+    {
+        $cambios = $this->listarHistorial->execute($this->proyectoId($request));
+
+        return response()->json([
+            'cambios' => array_map(
+                static fn (CambioGastoComun $cambio): array => [
+                    'id' => $cambio->id(),
+                    'usuario' => $cambio->usuarioNombre(),
+                    'tipo' => $cambio->tipo(),
+                    'resumen' => $cambio->resumen(),
+                    'creado_en' => $cambio->creadoEn(),
+                ],
+                $cambios,
+            ),
+        ]);
+    }
+
+    private function proyectoId(Request $request): string
+    {
+        return (string) ($request->header('X-Proyecto-Id') ?? $request->input('proyecto_id'));
+    }
+
+    private function periodoValido(string $periodo): bool
+    {
+        return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periodo) === 1;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializarConfiguracion(ConfiguracionGastoComun $configuracion): array
+    {
+        return [
+            'proyecto_id' => $configuracion->proyectoId(),
+            'dia_generacion' => $configuracion->diaGeneracion(),
+            'tasa_fondo_reserva' => $configuracion->tasaFondoReserva(),
+            'tasa_interes_mora' => $configuracion->tasaInteresMora(),
+            'tarifa_m3_agua_caliente' => $configuracion->tarifaM3AguaCaliente(),
+            'configurada' => $configuracion->configurada(),
+            'tarifas' => array_map(
+                static fn (TarifaClasificacionGastoComun $tarifa): array => [
+                    'clasificacion_id' => $tarifa->clasificacionId(),
+                    'nombre' => $tarifa->nombre(),
+                    'unidades' => $tarifa->unidades(),
+                    'alicuota' => $tarifa->alicuota(),
+                ],
+                $configuracion->tarifas(),
+            ),
+            'resumen_alicuotas' => [
+                'total' => $configuracion->resumenAlicuotas()->total(),
+                'valido' => $configuracion->resumenAlicuotas()->valido(),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializarPeriodo(PeriodoGastoComun $periodo): array
+    {
+        return [
+            'id' => $periodo->id(),
+            'proyecto_id' => $periodo->proyectoId(),
+            'periodo' => $periodo->periodo(),
+            'periodo_nombre' => $periodo->periodoNombre(),
+            'total_gastos_ordinarios' => $periodo->totalGastosOrdinarios(),
+            'total_gastos_extraordinarios' => $periodo->totalGastosExtraordinarios(),
+            'tasa_fondo_reserva' => $periodo->tasaFondoReserva(),
+            'tasa_interes_mora' => $periodo->tasaInteresMora(),
+            'tarifa_m3_agua_caliente' => $periodo->tarifaM3AguaCaliente(),
+            'estado' => $periodo->estado()->value,
+            'generado_en' => $periodo->generadoEn(),
+            'generado_por' => $periodo->generadoPor(),
+            'boletas_generadas' => $periodo->boletasGeneradas(),
+            'existe' => $periodo->existe(),
+        ];
+    }
+}

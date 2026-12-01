@@ -47,6 +47,9 @@ return [
         'gastos_comunes' => [
             'gastos.ver_propio',
             'gastos.emitir',
+            'gastos.configurar',
+            'gastos.generar',
+            'gastos.ver_historial',
         ],
         'control_acceso' => [
             'control_acceso.bitacora',
