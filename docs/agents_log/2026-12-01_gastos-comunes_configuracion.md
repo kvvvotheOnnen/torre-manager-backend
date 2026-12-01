@@ -67,3 +67,16 @@
 - Pago de boletas.
 - Entrada visible de superadmin al módulo administrativo.
 - Push manual de la rama.
+
+## Ajuste posterior: historial con antes/después
+
+- Se agregó `CambioCampoGastoComun` y el servicio
+  `ComparadorCambiosGastoComun`.
+- Guardar configuración o período ahora captura el estado anterior, compara
+  campo por campo y registra solo los cambios reales.
+- El historial guarda `antes`, `despues` y `cambios` dentro del JSON `datos`.
+- Si no hay diferencias, no se crea una entrada nueva.
+- El endpoint de historial expone `cambios` con etiqueta, antes, después y
+  formato de presentación.
+- Los registros antiguos sin `cambios` siguen funcionando.
+- Tests nuevos de historial para configuración y período.

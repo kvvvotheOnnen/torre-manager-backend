@@ -12,6 +12,7 @@ use App\Models\UnidadPrincipal;
 use App\Models\UnidadUsuario;
 use DateTimeInterface;
 use Features\GastosComunes\Domain\Entities\BoletaGastoComun;
+use Features\GastosComunes\Domain\Entities\CambioCampoGastoComun;
 use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoBoletaGastoComun;
@@ -256,6 +257,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
                 tipo: (string) $cambio->tipo,
                 resumen: (string) $cambio->resumen,
                 creadoEn: $cambio->created_at?->format(DateTimeInterface::ATOM) ?? '',
+                cambios: $this->cambiosDe($cambio),
             ))
             ->all();
     }
@@ -321,6 +323,34 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             'resumen' => $resumen,
             'datos' => $datos,
         ]);
+    }
+
+    /** @return CambioCampoGastoComun[] */
+    private function cambiosDe(HistorialCambioGastoComun $cambio): array
+    {
+        $items = $cambio->datos['cambios'] ?? null;
+
+        if (! is_array($items)) {
+            return [];
+        }
+
+        $cambios = [];
+
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $cambios[] = new CambioCampoGastoComun(
+                campo: (string) ($item['campo'] ?? ''),
+                etiqueta: (string) ($item['etiqueta'] ?? ''),
+                antes: $item['antes'] ?? null,
+                despues: $item['despues'] ?? null,
+                formato: (string) ($item['formato'] ?? 'texto'),
+            );
+        }
+
+        return $cambios;
     }
 
     /** @return array<string, int> */

@@ -2,14 +2,17 @@
 
 namespace Features\GastosComunes\Domain\UseCases;
 
+use Features\GastosComunes\Domain\Entities\CambioCampoGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\TipoCambioGastoComun;
 use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
+use Features\GastosComunes\Domain\Services\ComparadorCambiosGastoComun;
 
 final class GuardarConfiguracionGastoComunUseCase
 {
     public function __construct(
         private readonly GastosComunesRepositoryInterface $repository,
+        private readonly ComparadorCambiosGastoComun $comparador,
     ) {}
 
     /**
@@ -17,29 +20,27 @@ final class GuardarConfiguracionGastoComunUseCase
      */
     public function execute(string $proyectoId, string $usuarioId, array $datos): ConfiguracionGastoComun
     {
-        $configuracion = $this->repository->guardarConfiguracion($proyectoId, $usuarioId, $datos);
+        $antes = $this->repository->obtenerConfiguracion($proyectoId);
+        $despues = $this->repository->guardarConfiguracion($proyectoId, $usuarioId, $datos);
+        $cambios = $this->comparador->compararConfiguracion($antes, $despues);
 
-        $this->repository->registrarCambio(
-            proyectoId: $proyectoId,
-            usuarioId: $usuarioId,
-            tipo: TipoCambioGastoComun::Configuracion->value,
-            resumen: 'Actualizó la configuración general y las alícuotas por tipo de unidad.',
-            datos: [
-                'dia_generacion' => $configuracion->diaGeneracion(),
-                'tasa_fondo_reserva' => $configuracion->tasaFondoReserva(),
-                'tasa_interes_mora' => $configuracion->tasaInteresMora(),
-                'tarifa_m3_agua_caliente' => $configuracion->tarifaM3AguaCaliente(),
-                'tarifas' => array_map(
-                    static fn ($tarifa) => [
-                        'clasificacion_id' => $tarifa->clasificacionId(),
-                        'nombre' => $tarifa->nombre(),
-                        'alicuota' => $tarifa->alicuota(),
-                    ],
-                    $configuracion->tarifas(),
-                ),
-            ],
-        );
+        if ($cambios !== []) {
+            $this->repository->registrarCambio(
+                proyectoId: $proyectoId,
+                usuarioId: $usuarioId,
+                tipo: TipoCambioGastoComun::Configuracion->value,
+                resumen: 'Actualizó la configuración general y las alícuotas por tipo de unidad.',
+                datos: [
+                    'antes' => $this->comparador->snapshotConfiguracion($antes),
+                    'despues' => $this->comparador->snapshotConfiguracion($despues),
+                    'cambios' => array_map(
+                        static fn (CambioCampoGastoComun $cambio): array => $cambio->toArray(),
+                        $cambios,
+                    ),
+                ],
+            );
+        }
 
-        return $configuracion;
+        return $despues;
     }
 }

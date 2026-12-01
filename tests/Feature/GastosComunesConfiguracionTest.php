@@ -162,6 +162,138 @@ class GastosComunesConfiguracionTest extends TestCase
             ->assertOk();
     }
 
+    public function test_historial_configuracion_incluye_antes_y_despues(): void
+    {
+        [$proyecto] = $this->estructura();
+        $this->configurar($proyecto);
+
+        $response = $this->getJson(
+            '/api/admin/gastos-comunes/historial',
+            $this->cabecera($proyecto),
+        )->assertOk();
+
+        $detalle = collect($response->json('cambios.0.cambios'));
+
+        $dia = $detalle->firstWhere('campo', 'dia_generacion');
+        $this->assertNull($dia['antes']);
+        $this->assertSame(5, $dia['despues']);
+        $this->assertSame('entero', $dia['formato']);
+
+        $estandar = $detalle->firstWhere('campo', 'alicuota:estandar');
+        $this->assertNull($estandar['antes']);
+        $this->assertEqualsWithDelta(40.0, $estandar['despues'], 0.000001);
+        $this->assertSame('porcentaje', $estandar['formato']);
+    }
+
+    public function test_historial_configuracion_registra_solo_campos_modificados(): void
+    {
+        [$proyecto, $clasificacion] = $this->estructura();
+        $this->configurar($proyecto);
+
+        Sanctum::actingAs($this->admin($proyecto));
+
+        $this->putJson('/api/admin/gastos-comunes/configuracion', [
+            'dia_generacion' => 10,
+            'tasa_fondo_reserva' => 0.06,
+            'tasa_interes_mora' => 0.015,
+            'tarifa_m3_agua_caliente' => 0,
+            'tarifas' => [
+                ['clasificacion_id' => null, 'alicuota' => 0.45],
+                ['clasificacion_id' => $clasificacion->getKey(), 'alicuota' => 0.55],
+            ],
+        ], $this->cabecera($proyecto))->assertOk();
+
+        $response = $this->getJson(
+            '/api/admin/gastos-comunes/historial',
+            $this->cabecera($proyecto),
+        )->assertOk();
+
+        $detalle = collect($response->json('cambios.0.cambios'));
+        $campos = $detalle->pluck('campo');
+
+        $dia = $detalle->firstWhere('campo', 'dia_generacion');
+        $this->assertSame(5, $dia['antes']);
+        $this->assertSame(10, $dia['despues']);
+
+        $fondo = $detalle->firstWhere('campo', 'tasa_fondo_reserva');
+        $this->assertEqualsWithDelta(5.0, $fondo['antes'], 0.000001);
+        $this->assertEqualsWithDelta(6.0, $fondo['despues'], 0.000001);
+
+        $this->assertNotContains('tasa_interes_mora', $campos);
+        $this->assertNotContains('tarifa_m3_agua_caliente', $campos);
+        $this->assertContains('alicuota:estandar', $campos);
+        $this->assertContains('alicuota:'.$clasificacion->getKey(), $campos);
+    }
+
+    public function test_historial_no_registra_cuando_no_hay_cambios(): void
+    {
+        [$proyecto, $clasificacion] = $this->estructura();
+        $this->configurar($proyecto);
+
+        $this->putJson('/api/admin/gastos-comunes/configuracion', [
+            'dia_generacion' => 5,
+            'tasa_fondo_reserva' => 0.05,
+            'tasa_interes_mora' => 0.015,
+            'tarifa_m3_agua_caliente' => 0,
+            'tarifas' => [
+                ['clasificacion_id' => null, 'alicuota' => 0.4],
+                ['clasificacion_id' => $clasificacion->getKey(), 'alicuota' => 0.6],
+            ],
+        ], $this->cabecera($proyecto))->assertOk();
+
+        $response = $this->getJson(
+            '/api/admin/gastos-comunes/historial',
+            $this->cabecera($proyecto),
+        )->assertOk();
+
+        $this->assertCount(1, $response->json('cambios'));
+    }
+
+    public function test_historial_periodo_incluye_antes_y_despues(): void
+    {
+        [$proyecto] = $this->estructura();
+        $this->configurar($proyecto);
+
+        Sanctum::actingAs($this->admin($proyecto));
+
+        $this->putJson('/api/admin/gastos-comunes/periodos/2026-12', [
+            'total_gastos_ordinarios' => 100000,
+            'total_gastos_extraordinarios' => 20000,
+        ], $this->cabecera($proyecto))->assertOk();
+
+        $this->putJson('/api/admin/gastos-comunes/periodos/2026-12', [
+            'total_gastos_ordinarios' => 150000,
+            'total_gastos_extraordinarios' => 25000,
+        ], $this->cabecera($proyecto))->assertOk();
+
+        $response = $this->getJson(
+            '/api/admin/gastos-comunes/historial',
+            $this->cabecera($proyecto),
+        )->assertOk();
+
+        $detalle = collect($response->json('cambios.0.cambios'));
+
+        $ordinario = $detalle->firstWhere('campo', 'total_gastos_ordinarios');
+        $this->assertSame(100000, $ordinario['antes']);
+        $this->assertSame(150000, $ordinario['despues']);
+
+        $extraordinario = $detalle->firstWhere('campo', 'total_gastos_extraordinarios');
+        $this->assertSame(20000, $extraordinario['antes']);
+        $this->assertSame(25000, $extraordinario['despues']);
+
+        $this->putJson('/api/admin/gastos-comunes/periodos/2026-12', [
+            'total_gastos_ordinarios' => 150000,
+            'total_gastos_extraordinarios' => 25000,
+        ], $this->cabecera($proyecto))->assertOk();
+
+        $sinCambios = $this->getJson(
+            '/api/admin/gastos-comunes/historial',
+            $this->cabecera($proyecto),
+        )->assertOk();
+
+        $this->assertCount(3, $sinCambios->json('cambios'));
+    }
+
     /**
      * @return array{0: Proyecto, 1: ClasificacionUnidad, 2: UnidadPrincipal}
      */

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GastosComunes\GuardarConfiguracionGastoComunRequest;
 use App\Http\Requests\GastosComunes\GuardarPeriodoGastoComunRequest;
+use Features\GastosComunes\Domain\Entities\CambioCampoGastoComun;
 use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
@@ -140,6 +141,16 @@ final class GastosComunesAdminController extends Controller
                     'tipo' => $cambio->tipo(),
                     'resumen' => $cambio->resumen(),
                     'creado_en' => $cambio->creadoEn(),
+                    'cambios' => array_map(
+                        static fn (CambioCampoGastoComun $campo): array => [
+                            'campo' => $campo->campo(),
+                            'etiqueta' => $campo->etiqueta(),
+                            'antes' => $campo->antes(),
+                            'despues' => $campo->despues(),
+                            'formato' => $campo->formato(),
+                        ],
+                        $cambio->cambios(),
+                    ),
                 ],
                 $cambios,
             ),
