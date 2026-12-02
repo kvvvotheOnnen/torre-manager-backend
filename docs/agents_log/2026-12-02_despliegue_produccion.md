@@ -31,10 +31,14 @@
 - Imagen reconstruida y límites de subida verificados dentro del contenedor.
 - Clon del backend y `.env` de producción preparados en el servidor.
 - Secrets de Actions configurados sin exponer valores.
-- Pendiente el push manual de `main` y el primer despliegue.
+- Workflow de backend completado correctamente.
+- HTTPS emitido con Let's Encrypt y redirección de `www` verificada.
+- Base de datos y archivos restaurados; los conteos coinciden con el entorno local.
+- Login y endpoints autenticados verificados con los usuarios demo.
+- El PDF del asistente quedó en almacenamiento privado y su texto en la base de datos.
+- La limpieza programada detectó PDFs huérfanos no referenciados; se eliminarán según el comportamiento del comando.
 
 ## Pendientes
 
-- Push de `main` por el usuario.
-- Restaurar base de datos y archivos en el primer despliegue.
-- Verificar login, datos y archivos en producción.
+- Sin bloqueos para producción.
+- La migración a S3 y los refuerzos de seguridad quedan para una fase posterior.
