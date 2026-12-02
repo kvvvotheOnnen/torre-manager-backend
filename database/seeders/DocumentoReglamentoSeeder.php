@@ -24,7 +24,7 @@ final class DocumentoReglamentoSeeder extends Seeder
 
     private const NOMBRE_DOCUMENTO = 'Reglamento Vanguardia Center (ejemplo).pdf';
 
-    private const ARCHIVO_FUENTE = 'docs/ejemplos/vanguardia_center_infraestructura.pdf';
+    private const ARCHIVO_FUENTE = 'database/seeders/assets/vanguardia_center_infraestructura.pdf';
 
     private const RUTA_DESTINO = 'proyectos/%s/reglamento_vanguardia_center.pdf';
 
