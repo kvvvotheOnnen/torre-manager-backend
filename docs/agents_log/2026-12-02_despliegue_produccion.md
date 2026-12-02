@@ -28,6 +28,9 @@
 
 - DNS del dominio apunta al VPS.
 - Configuración de Compose, nginx y workflows validada localmente.
+- Imagen reconstruida y límites de subida verificados dentro del contenedor.
+- Clon del backend y `.env` de producción preparados en el servidor.
+- Secrets de Actions configurados sin exponer valores.
 - Pendiente el push manual de `main` y el primer despliegue.
 
 ## Pendientes
