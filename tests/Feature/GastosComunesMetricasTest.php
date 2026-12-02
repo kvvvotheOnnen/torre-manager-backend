@@ -29,7 +29,8 @@ class GastosComunesMetricasTest extends TestCase
             ->assertJsonPath('metricas.total_unidades', 2)
             ->assertJsonPath('metricas.unidades_pagadas', 0)
             ->assertJsonPath('metricas.monto_recaudado', 0)
-            ->assertJsonPath('metricas.monto_emitido', 0);
+            ->assertJsonPath('metricas.monto_emitido', 0)
+            ->assertJsonPath('metricas.monto_gastos_ordinarios', 0);
     }
 
     public function test_metricas_reflejan_boletas_pagadas_y_recaudacion(): void
@@ -56,6 +57,7 @@ class GastosComunesMetricasTest extends TestCase
             ->assertJsonPath('metricas.unidades_pagadas', 1)
             ->assertJsonPath('metricas.monto_recaudado', 52500)
             ->assertJsonPath('metricas.monto_emitido', 105000)
+            ->assertJsonPath('metricas.monto_gastos_ordinarios', 100000)
             ->assertJsonPath('recaudacion.0.periodo', '2026-12')
             ->assertJsonPath('recaudacion.0.monto_recaudado', 52500);
     }
@@ -75,8 +77,26 @@ class GastosComunesMetricasTest extends TestCase
         )->assertOk()
             ->assertJsonPath('periodo_seleccionado', '2026-12')
             ->assertJsonPath('metricas.monto_emitido', 105000)
+            ->assertJsonPath('metricas.monto_gastos_ordinarios', 100000)
             ->assertJsonCount(2, 'periodos')
             ->assertJsonCount(2, 'recaudacion');
+    }
+
+    public function test_metricas_gastos_ordinarios_siguen_al_periodo_seleccionado(): void
+    {
+        [$proyecto] = $this->estructura();
+        $this->configurar($proyecto);
+        $this->generarPeriodo($proyecto, '2026-12', 100000);
+        $this->generarPeriodo($proyecto, '2027-01', 200000);
+
+        Sanctum::actingAs($this->admin($proyecto));
+
+        $this->getJson(
+            '/api/admin/gastos-comunes/metricas?periodo=2027-01',
+            $this->cabecera($proyecto),
+        )->assertOk()
+            ->assertJsonPath('periodo_seleccionado', '2027-01')
+            ->assertJsonPath('metricas.monto_gastos_ordinarios', 200000);
     }
 
     public function test_modulo_deshabilitado_bloquea_metricas(): void
