@@ -1,0 +1,17 @@
+<?php
+
+namespace Features\Reservas\Domain\Events;
+
+final readonly class ReservaCancelada
+{
+    public function __construct(
+        public string $reservaId,
+        public string $proyectoId,
+        public string $espacioNombre,
+        public string $usuarioId,
+        public string $solicitanteNombre,
+        public string $unidadIdentificador,
+        public string $fecha,
+        public string $motivo,
+    ) {}
+}

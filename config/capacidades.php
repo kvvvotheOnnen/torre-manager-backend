@@ -21,6 +21,7 @@ return [
             'control_acceso.bitacora',
             'control_acceso.registrar',
             'control_acceso.mis_visitas',
+            'control_acceso.configurar',
             'alertas.leer',
             'alertas.publicar',
             'reservas.solicitar',

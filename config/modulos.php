@@ -52,6 +52,7 @@ return [
             'control_acceso.bitacora',
             'control_acceso.registrar',
             'control_acceso.mis_visitas',
+            'control_acceso.configurar',
         ],
         'alertas_noticias' => [
             'alertas.leer',

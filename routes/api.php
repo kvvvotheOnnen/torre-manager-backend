@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\AsistenteAdminController;
 use App\Http\Controllers\Api\AsistenteResidenteController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ComunicadosController;
+use App\Http\Controllers\Api\ControlAccesoController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FuncionesDashboardController;
 use App\Http\Controllers\Api\InfraestructuraController;
@@ -10,6 +12,7 @@ use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\NotificacionesController;
 use App\Http\Controllers\Api\PaqueteriaController;
 use App\Http\Controllers\Api\RegistroResidenteController;
+use App\Http\Controllers\Api\ReservasController;
 use App\Http\Controllers\Api\ResidenteController;
 use App\Http\Controllers\Api\ServiciosController;
 use App\Http\Controllers\Api\SolicitudResidenteController;
@@ -115,6 +118,60 @@ Route::middleware(['auth:sanctum', 'puede:marketplace.aprobar'])->prefix('market
     Route::get('solicitudes', [MarketplaceController::class, 'solicitudes']);
     Route::post('publicaciones/{id}/aprobar', [MarketplaceController::class, 'aprobar'])->whereNumber('id');
     Route::post('publicaciones/{id}/rechazar', [MarketplaceController::class, 'rechazar'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede_alguna:reservas.solicitar,reservas.gestionar'])->prefix('reservas')->group(function (): void {
+    Route::get('espacios', [ReservasController::class, 'espacios']);
+    Route::get('espacios/{id}/calendario', [ReservasController::class, 'calendario'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:reservas.solicitar'])->prefix('reservas')->group(function (): void {
+    Route::get('mis-unidades', [ReservasController::class, 'unidades']);
+    Route::get('mis-reservas', [ReservasController::class, 'misReservas']);
+    Route::get('terminos', [ReservasController::class, 'terminos']);
+    Route::post('/', [ReservasController::class, 'store']);
+    Route::post('{id}/cancelar', [ReservasController::class, 'cancelar'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:reservas.gestionar'])->prefix('reservas')->group(function (): void {
+    Route::get('/', [ReservasController::class, 'index']);
+    Route::post('{id}/aprobar', [ReservasController::class, 'aprobar'])->whereNumber('id');
+    Route::post('{id}/rechazar', [ReservasController::class, 'rechazar'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:control_acceso.mis_visitas'])->prefix('control-acceso')->group(function (): void {
+    Route::get('mis-visitas', [ControlAccesoController::class, 'misVisitas']);
+    Route::post('mis-visitas', [ControlAccesoController::class, 'storeVisita']);
+    Route::post('mis-visitas/{id}/cancelar', [ControlAccesoController::class, 'cancelarVisita'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:control_acceso.bitacora'])->prefix('control-acceso')->group(function (): void {
+    Route::get('visitas-esperadas', [ControlAccesoController::class, 'visitasEsperadas']);
+    Route::get('unidades', [ControlAccesoController::class, 'unidades']);
+    Route::get('bitacora', [ControlAccesoController::class, 'bitacora']);
+    Route::get('estacionamientos', [ControlAccesoController::class, 'estacionamientos']);
+    Route::get('configuracion', [ControlAccesoController::class, 'configuracion']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:control_acceso.registrar'])->prefix('control-acceso')->group(function (): void {
+    Route::post('accesos', [ControlAccesoController::class, 'registrarAcceso']);
+    Route::post('accesos/{id}/salida', [ControlAccesoController::class, 'registrarSalida'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:control_acceso.configurar'])->prefix('control-acceso')->group(function (): void {
+    Route::put('configuracion', [ControlAccesoController::class, 'actualizarConfiguracion']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:alertas.leer'])->prefix('comunicados')->group(function (): void {
+    Route::get('activos', [ComunicadosController::class, 'activos']);
+    Route::get('noticias', [ComunicadosController::class, 'noticias']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:alertas.publicar'])->prefix('admin/comunicados')->group(function (): void {
+    Route::get('historial', [ComunicadosController::class, 'historial']);
+    Route::post('/', [ComunicadosController::class, 'store']);
+    Route::patch('{id}/resolver', [ComunicadosController::class, 'resolver'])->whereNumber('id');
+    Route::delete('{id}', [ComunicadosController::class, 'destroy'])->whereNumber('id');
 });
 
 Route::middleware(['auth:sanctum', 'puede:notificaciones.ver'])->prefix('notificaciones')->group(function (): void {

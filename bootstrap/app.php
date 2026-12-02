@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAlgunaCapacidad;
 use App\Http\Middleware\EnsureCapacidad;
 use App\Http\Middleware\EnsureModulo;
 use App\Http\Middleware\EnsureProjectRole;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureRole::class,
             'role.proyecto' => EnsureProjectRole::class,
             'puede' => EnsureCapacidad::class,
+            'puede_alguna' => EnsureAlgunaCapacidad::class,
             'modulo' => EnsureModulo::class,
         ]);
     })

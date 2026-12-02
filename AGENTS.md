@@ -197,3 +197,8 @@ Son dos cosas **distintas** y no deben confundirse: la bitácora es documentaci�
 * **Visualización:** el archivo `storage/logs/laravel.log`, `docker compose logs -f app` (salida a stderr) y `php artisan pail` en desarrollo.
 * **Dónde loguear:** únicamente en la capa de **infraestructura** (controladores, middleware y repositorios de la capa de Datos). El Dominio es puro y **no** escribe logs.
 * **Prohibido** loguear contraseñas, tokens, hashes o datos personales (PII).
+
+### 7.3 Plan previo obligatorio
+
+* Antes de modificar archivos, ejecutar comandos que alteren el proyecto, correr migraciones o instalar dependencias, el agente **DEBE presentar un plan** con objetivo, archivos afectados, comandos, riesgos y verificación.
+* El agente **DEBE esperar la aprobación explícita del usuario** antes de ejecutar ese plan. Esta regla aplica a todas las sesiones.

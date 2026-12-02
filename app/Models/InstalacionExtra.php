@@ -7,6 +7,7 @@ use Features\Superadmin\Domain\Entities\InstalacionExtra as InstalacionExtraEnti
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class InstalacionExtra extends Model
 {
@@ -15,12 +16,25 @@ class InstalacionExtra extends Model
 
     protected $table = 'instalaciones_extra';
 
-    protected $fillable = ['proyecto_id', 'nombre', 'capacidad', 'descripcion', 'atributos'];
+    protected $fillable = [
+        'proyecto_id',
+        'nombre',
+        'capacidad',
+        'descripcion',
+        'imagen',
+        'reservable',
+        'requiere_aprobacion',
+        'dias_anticipacion',
+        'atributos',
+    ];
 
     protected function casts(): array
     {
         return [
             'capacidad' => 'integer',
+            'reservable' => 'boolean',
+            'requiere_aprobacion' => 'boolean',
+            'dias_anticipacion' => 'integer',
             'atributos' => 'array',
         ];
     }
@@ -28,6 +42,11 @@ class InstalacionExtra extends Model
     public function proyecto(): BelongsTo
     {
         return $this->belongsTo(Proyecto::class);
+    }
+
+    public function reservas(): HasMany
+    {
+        return $this->hasMany(Reserva::class, 'instalacion_extra_id');
     }
 
     public function toEntity(): InstalacionExtraEntity

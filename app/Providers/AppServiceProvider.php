@@ -20,6 +20,12 @@ use Features\Asistente\Domain\Repositories\ExtractorPdfInterface;
 use Features\Asistente\Domain\Repositories\ModeloIARepositoryInterface;
 use Features\Auth\Data\Repositories\AuthRepository;
 use Features\Auth\Domain\Repositories\AuthRepositoryInterface;
+use Features\Comunicados\Data\Listeners\NotificarComunicadoPublicado;
+use Features\Comunicados\Data\Repositories\ComunicadosRepository;
+use Features\Comunicados\Domain\Events\ComunicadoPublicado;
+use Features\Comunicados\Domain\Repositories\ComunicadosRepositoryInterface;
+use Features\ControlAcceso\Data\Repositories\ControlAccesoRepository;
+use Features\ControlAcceso\Domain\Repositories\ControlAccesoRepositoryInterface;
 use Features\Correo\Data\Repositories\CorreoResendRepository;
 use Features\Correo\Domain\Repositories\CorreoRepositoryInterface;
 use Features\Dashboard\Data\AutorizadorCapacidadesPorRol;
@@ -52,6 +58,16 @@ use Features\Paqueteria\Data\Repositories\PaqueteriaRepository;
 use Features\Paqueteria\Domain\Events\PaqueteRegistrado;
 use Features\Paqueteria\Domain\Events\PaqueteRetirado;
 use Features\Paqueteria\Domain\Repositories\PaqueteriaRepositoryInterface;
+use Features\Reservas\Data\Listeners\NotificarReservaAprobada;
+use Features\Reservas\Data\Listeners\NotificarReservaCancelada;
+use Features\Reservas\Data\Listeners\NotificarReservaPendiente;
+use Features\Reservas\Data\Listeners\NotificarReservaRechazada;
+use Features\Reservas\Data\Repositories\ReservasRepository;
+use Features\Reservas\Domain\Events\ReservaAprobada;
+use Features\Reservas\Domain\Events\ReservaCancelada;
+use Features\Reservas\Domain\Events\ReservaRechazada;
+use Features\Reservas\Domain\Events\ReservaSolicitada;
+use Features\Reservas\Domain\Repositories\ReservasRepositoryInterface;
 use Features\Residente\Data\Repositories\ResidenteRepository;
 use Features\Residente\Domain\Repositories\ResidenteRepositoryInterface;
 use Features\Servicios\Data\Listeners\NotificarTrabajadorPublicado;
@@ -98,6 +114,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ServiciosRepositoryInterface::class, ServiciosRepository::class);
         $this->app->bind(MarketplaceRepositoryInterface::class, MarketplaceRepository::class);
         $this->app->bind(NotificacionesRepositoryInterface::class, NotificacionesRepository::class);
+        $this->app->bind(ReservasRepositoryInterface::class, ReservasRepository::class);
+        $this->app->bind(ComunicadosRepositoryInterface::class, ComunicadosRepository::class);
+        $this->app->bind(ControlAccesoRepositoryInterface::class, ControlAccesoRepository::class);
         $this->app->bind(ResidenteRepositoryInterface::class, ResidenteRepository::class);
         $this->app->bind(SuperadminRepositoryInterface::class, SuperadminRepository::class);
     }
@@ -118,5 +137,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(SolicitudRechazada::class, NotificarSolicitudRechazada::class);
         Event::listen(VinculoAsignado::class, NotificarVinculoAsignado::class);
         Event::listen(VinculoCerrado::class, NotificarVinculoCerrado::class);
+        Event::listen(ReservaSolicitada::class, NotificarReservaPendiente::class);
+        Event::listen(ReservaAprobada::class, NotificarReservaAprobada::class);
+        Event::listen(ReservaRechazada::class, NotificarReservaRechazada::class);
+        Event::listen(ReservaCancelada::class, NotificarReservaCancelada::class);
+        Event::listen(ComunicadoPublicado::class, NotificarComunicadoPublicado::class);
     }
 }

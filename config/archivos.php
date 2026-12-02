@@ -45,6 +45,7 @@ return [
         'proyectos',
         'servicios',
         'marketplace',
+        'comunicados',
     ],
 
 ];
