@@ -52,3 +52,13 @@
 - Cargar credenciales de integración/Producción en `.env`.
 - Configurar `FRONTEND_URL` con la URL pública del frontend.
 - Reembolsos, pagos parciales y conciliación avanzada quedan fuera de alcance.
+
+## Verificación de configuración de integración
+
+- El POST de pago respondía 503 porque `.env` no tenía `TBK_*`.
+- Se cargaron credenciales de integración por entorno y se limpió la caché de
+  configuración.
+- Se verificó la creación de una transacción de integración con el SDK:
+  Transbank respondió con token de 64 caracteres y URL de Webpay.
+- `FRONTEND_URL` debe apuntar al puerto estable de Flutter Web; se recomienda
+  ejecutar con `--web-port=8080`.
