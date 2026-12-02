@@ -39,12 +39,13 @@ jobs:
           mkdir -p backups storage/app storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
           docker network inspect torre-staging-net >/dev/null 2>&1 || docker network create torre-staging-net
           docker network connect --alias ollama torre-staging-net ollama 2>/dev/null || true
-          docker compose -f docker-compose.staging.yml up -d --build
-          docker compose -f docker-compose.staging.yml exec -T db-staging sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges -Fc' > "backups/pre_deploy_$(date +%Y%m%d_%H%M%S).dump" || true
-          docker compose -f docker-compose.staging.yml exec -T -u www-data app-staging php artisan migrate --force
-          docker compose -f docker-compose.staging.yml exec -T -u www-data app-staging php artisan config:cache
-          docker compose -f docker-compose.staging.yml exec -T -u www-data app-staging php artisan view:cache
-          docker compose -f docker-compose.staging.yml exec -T -u www-data app-staging php artisan event:cache
-          docker compose -f docker-compose.staging.yml restart app-staging scheduler-staging nginx-staging
-          docker compose -f docker-compose.staging.yml ps
+          docker compose -f docker-compose.staging.yml build app-staging < /dev/null
+          docker compose -f docker-compose.staging.yml up -d < /dev/null
+          docker compose -f docker-compose.staging.yml exec -T db-staging sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges -Fc' < /dev/null > "backups/pre_deploy_$(date +%Y%m%d_%H%M%S).dump" || true
+          docker compose -f docker-compose.staging.yml exec -T -u www-data app-staging php artisan migrate --force < /dev/null
+          docker compose -f docker-compose.staging.yml exec -T -u www-data app-staging php artisan config:cache < /dev/null
+          docker compose -f docker-compose.staging.yml exec -T -u www-data app-staging php artisan view:cache < /dev/null
+          docker compose -f docker-compose.staging.yml exec -T -u www-data app-staging php artisan event:cache < /dev/null
+          docker compose -f docker-compose.staging.yml restart app-staging scheduler-staging nginx-staging < /dev/null
+          docker compose -f docker-compose.staging.yml ps < /dev/null
           REMOTE
