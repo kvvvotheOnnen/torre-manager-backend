@@ -1,0 +1,37 @@
+# 2026-12-02 - Despliegue a producción
+
+- Fecha: 2026-12-02
+- Branch: feature/koke/despliegue-produccion/2026-12-02
+- Contexto: preparación del despliegue del backend Laravel en el VPS con Docker Compose y el Traefik existente de Coolify, usando GitHub Actions.
+
+## Cambios realizados
+
+- Se agregó `docker/php/uploads.ini` con límites de subida alineados al backend: PDFs de hasta 10 MB e imágenes de hasta 5 MB.
+- El `Dockerfile` copia la configuración de subidas a `conf.d`.
+- El nginx de desarrollo y el de producción permiten cuerpos de hasta 14 MB.
+- Se agregó `docker-compose.prod.yml` con app, nginx API, scheduler y PostgreSQL.
+- Se agregó `docker/nginx/prod.conf` con alias de `/storage` y límites de subida.
+- Se agregó `deploy/env.production.example` como plantilla sin secretos.
+- Se agregó el workflow de despliegue por SSH para la rama `main`.
+- Se configuró `trustProxies` para que Laravel reconozca HTTPS detrás de Traefik.
+
+## Decisiones
+
+- Dominio único: el frontend y `/api`, `/storage` y `/up` se enrutan por Traefik.
+- Solo `main` despliega a producción; `dev` queda como rama de integración.
+- Los repositorios se mantienen públicos.
+- Los refuerzos de seguridad y la migración a S3 quedan para una fase posterior.
+- Se reutilizan las credenciales de integración existentes para Resend y Transbank.
+- La base de datos local se migrará con dump/restore y los archivos con rsync.
+
+## Verificación
+
+- DNS del dominio apunta al VPS.
+- Configuración de Compose, nginx y workflows validada localmente.
+- Pendiente el push manual de `main` y el primer despliegue.
+
+## Pendientes
+
+- Push de `main` por el usuario.
+- Restaurar base de datos y archivos en el primer despliegue.
+- Verificar login, datos y archivos en producción.

@@ -1,0 +1,41 @@
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          script_stop: true
+          command_timeout: 30m
+          script: |
+            set -euo pipefail
+            cd /home/koke/torre-manager/backend
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p backups storage/app storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
+            docker compose -f docker-compose.prod.yml up -d --build
+            docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges -Fc' > "backups/pre_deploy_$(date +%Y%m%d_%H%M%S).dump" || true
+            docker compose -f docker-compose.prod.yml exec -T -u www-data app php artisan migrate --force
+            docker compose -f docker-compose.prod.yml exec -T -u www-data app php artisan config:cache
+            docker compose -f docker-compose.prod.yml exec -T -u www-data app php artisan view:cache
+            docker compose -f docker-compose.prod.yml exec -T -u www-data app php artisan event:cache
+            docker compose -f docker-compose.prod.yml restart app scheduler nginx
+            docker compose -f docker-compose.prod.yml ps

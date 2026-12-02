@@ -22,6 +22,8 @@ RUN composer install --no-interaction --no-scripts --prefer-dist --no-progress
 
 COPY . .
 
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/zz-uploads.ini
+
 RUN composer dump-autoload --optimize \
     && chown -R www-data:www-data storage bootstrap/cache
 
