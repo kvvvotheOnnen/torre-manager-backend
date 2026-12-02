@@ -343,13 +343,14 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             porcentajePagado: $datos['porcentaje_pagado'],
             montoRecaudado: $datos['monto_recaudado'],
             montoEmitido: $datos['monto_emitido'],
+            montoGastosOrdinarios: $datos['monto_gastos_ordinarios'],
             periodos: $periodos,
             recaudacion: $recaudacion,
         );
     }
 
     /**
-     * @return array{total_unidades: int, unidades_pagadas: int, porcentaje_pagado: float, monto_recaudado: int, monto_emitido: int}
+     * @return array{total_unidades: int, unidades_pagadas: int, porcentaje_pagado: float, monto_recaudado: int, monto_emitido: int, monto_gastos_ordinarios: int}
      */
     private function datosMetricasPeriodo(string $proyectoId, ?string $periodo): array
     {
@@ -364,6 +365,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
                 'porcentaje_pagado' => 0.0,
                 'monto_recaudado' => 0,
                 'monto_emitido' => 0,
+                'monto_gastos_ordinarios' => 0,
             ];
         }
 
@@ -378,6 +380,10 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         $unidadesPagadas = $pagadas->count();
         $montoRecaudado = (int) $pagadas->sum('total_a_pagar');
         $montoEmitido = (int) $boletas->sum('total_a_pagar');
+        $montoGastosOrdinarios = (int) (PeriodoGastoComunModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('periodo', $periodo)
+            ->value('total_gastos_ordinarios') ?? 0);
         $porcentaje = $totalUnidades > 0
             ? round($unidadesPagadas / $totalUnidades * 100, 2)
             : 0.0;
@@ -388,6 +394,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             'porcentaje_pagado' => $porcentaje,
             'monto_recaudado' => $montoRecaudado,
             'monto_emitido' => $montoEmitido,
+            'monto_gastos_ordinarios' => $montoGastosOrdinarios,
         ];
     }
 
