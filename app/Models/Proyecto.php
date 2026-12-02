@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Proyecto extends Model
 {
@@ -55,6 +56,26 @@ class Proyecto extends Model
     public function clasificaciones(): HasMany
     {
         return $this->hasMany(ClasificacionUnidad::class);
+    }
+
+    public function configuracionGastoComun(): HasOne
+    {
+        return $this->hasOne(ConfiguracionGastoComun::class);
+    }
+
+    public function periodosGastoComun(): HasMany
+    {
+        return $this->hasMany(PeriodoGastoComun::class);
+    }
+
+    public function historialGastoComun(): HasMany
+    {
+        return $this->hasMany(HistorialCambioGastoComun::class);
+    }
+
+    public function pagosGastoComun(): HasMany
+    {
+        return $this->hasMany(PagoGastoComun::class);
     }
 
     public function miembros(): BelongsToMany

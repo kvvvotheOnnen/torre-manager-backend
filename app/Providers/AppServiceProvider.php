@@ -38,6 +38,12 @@ use Features\Dashboard\Domain\Contracts\ResolutorAmbito;
 use Features\Dashboard\Domain\Contracts\VerificadorModulo;
 use Features\Dashboard\Domain\Repositories\CatalogoFuncionesRepositoryInterface;
 use Features\Dashboard\Domain\Repositories\DashboardRepositoryInterface;
+use Features\GastosComunes\Data\Listeners\NotificarBoletaGastoComun;
+use Features\GastosComunes\Data\Repositories\GastosComunesRepository;
+use Features\GastosComunes\Data\Services\TransbankWebpay;
+use Features\GastosComunes\Domain\Contracts\PasarelaWebpay;
+use Features\GastosComunes\Domain\Events\BoletaGastoComunGenerada;
+use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
 use Features\Infraestructura\Data\Repositories\InfraestructuraRepository;
 use Features\Infraestructura\Domain\Repositories\InfraestructuraRepositoryInterface;
 use Features\Marketplace\Data\Listeners\NotificarPublicacionAprobada;
@@ -108,6 +114,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AutorizadorCapacidades::class, AutorizadorCapacidadesPorRol::class);
         $this->app->bind(ResolutorAmbito::class, ResolutorAmbitoUnidad::class);
         $this->app->bind(VerificadorModulo::class, VerificadorModuloProyecto::class);
+        $this->app->bind(GastosComunesRepositoryInterface::class, GastosComunesRepository::class);
+        $this->app->bind(PasarelaWebpay::class, TransbankWebpay::class);
         $this->app->bind(AlmacenArchivos::class, fn (): AlmacenArchivos => (new FabricaAlmacenes)->crear());
         $this->app->bind(InfraestructuraRepositoryInterface::class, InfraestructuraRepository::class);
         $this->app->bind(PaqueteriaRepositoryInterface::class, PaqueteriaRepository::class);
@@ -142,5 +150,6 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(ReservaRechazada::class, NotificarReservaRechazada::class);
         Event::listen(ReservaCancelada::class, NotificarReservaCancelada::class);
         Event::listen(ComunicadoPublicado::class, NotificarComunicadoPublicado::class);
+        Event::listen(BoletaGastoComunGenerada::class, NotificarBoletaGastoComun::class);
     }
 }

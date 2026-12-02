@@ -84,7 +84,7 @@ return [
             'icono' => 'payments',
             'capacidades' => ['gastos.ver_propio'],
             'ambito' => 'unidad',
-            'ruta' => '/admin/modulos/gastos_comunes',
+            'ruta' => '/residente/gastos-comunes',
             'requiere_modulo' => 'gastos_comunes',
         ],
         [

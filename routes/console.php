@@ -15,3 +15,8 @@ Schedule::command('archivos:limpiar-huerfanos')
 Schedule::command('paquetes:recordar')
     ->dailyAt('08:00')
     ->withoutOverlapping();
+
+Schedule::command('gastos:generar-boletas')
+    ->dailyAt('08:00')
+    ->timezone('America/Santiago')
+    ->withoutOverlapping();
