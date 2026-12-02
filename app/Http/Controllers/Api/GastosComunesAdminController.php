@@ -243,6 +243,7 @@ final class GastosComunesAdminController extends Controller
                 'porcentaje_pagado' => $metricas->porcentajePagado(),
                 'monto_recaudado' => $metricas->montoRecaudado(),
                 'monto_emitido' => $metricas->montoEmitido(),
+                'monto_gastos_ordinarios' => $metricas->montoGastosOrdinarios(),
             ],
             'recaudacion' => array_map(
                 static fn (PuntoRecaudacionGastoComun $punto): array => [

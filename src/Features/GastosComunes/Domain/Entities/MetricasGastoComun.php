@@ -16,6 +16,7 @@ final class MetricasGastoComun
         private readonly float $porcentajePagado,
         private readonly int $montoRecaudado,
         private readonly int $montoEmitido,
+        private readonly int $montoGastosOrdinarios,
         private readonly array $periodos,
         private readonly array $recaudacion,
     ) {}
@@ -53,6 +54,11 @@ final class MetricasGastoComun
     public function montoEmitido(): int
     {
         return $this->montoEmitido;
+    }
+
+    public function montoGastosOrdinarios(): int
+    {
+        return $this->montoGastosOrdinarios;
     }
 
     /** @return PeriodoMetricaGastoComun[] */
