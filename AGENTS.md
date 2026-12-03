@@ -120,10 +120,12 @@ Todo módulo nuevo se expone como **función** declarada en el catálogo del bac
 ### 3.2 Almacenamiento de Archivos
 
 - Toda lectura o escritura de archivos pasa por el puerto `Features\Archivos\Domain\Contracts\AlmacenArchivos` (`guardar`, `reemplazar`, `eliminar`, `url`, `existe`). Prohibido usar `Storage` directamente en controladores, repositorios o modelos nuevos.
-- La implementación activa es `AlmacenEnDisco` sobre el disco `public`. `AlmacenS3Compatible` es un esqueleto documentado para migrar a S3/Garage; activarlo exige `league/flysystem-aws-s3-v3`, un disco `s3` y `ARCHIVOS_DRIVER=s3`.
-- La configuración vive en `config/archivos.php`: `driver`, `disco`, `max_kb` (5 MB por imagen) y `carpetas` permitidas.
-- Los archivos se guardan en `{carpeta}/{proyecto_id}/` y la base de datos persiste solo la ruta relativa; las URLs se resuelven con `url()` para no acoplar al disco.
-- Los huérfanos se limpian con `php artisan archivos:limpiar-huerfanos` (diario a las 03:00); el comando nunca borra un archivo referenciado y admite `--dry-run`.
+- La implementación activa es `AlmacenEnDisco`. Para imágenes y adjuntos de comunicados se configura `ARCHIVOS_DRIVER=s3` y `ARCHIVOS_DISCO=s3` con el disco `s3` (requiere `league/flysystem-aws-s3-v3`); sin esas variables se usa el disco local `public`.
+- Los PDFs del asistente se mantienen en un disco local (`ARCHIVOS_DOCUMENTOS_DISCO`, por defecto `public`) mediante bindings contextuales, porque la extracción de texto necesita `rutaFisica()`.
+- La configuración vive en `config/archivos.php`: `driver`, `disco`, `documentos_disco`, `max_kb` (5 MB por imagen) y `carpetas` permitidas (`paquetes`, `servicios`, `marketplace`, `comunicados`).
+- Los archivos se guardan en `{carpeta}/{proyecto_id}/` y la base de datos persiste solo la ruta relativa; las URLs se resuelven con `url()` para no acoplar al disco. La carpeta `proyectos/` queda reservada a documentos del asistente y no se escanea en la limpieza de imágenes.
+- Los huérfanos se limpian con `php artisan archivos:limpiar-huerfanos` (diario a las 03:00); el comando revisa referencias de paquetes, trabajadores, marketplace y comunicados, nunca borra un archivo referenciado y admite `--dry-run`.
+- La migración inicial a S3 se hace con `php artisan archivos:migrar-a-s3 --dry-run` y luego sin `--dry-run`; copia las carpetas administradas sin borrar el origen.
 - No se redimensionan imágenes en el servidor: el contenedor no incluye GD ni Imagick. El límite se valida en la petición.
 
 ## 4. Especificaciones del Frontend (Flutter)

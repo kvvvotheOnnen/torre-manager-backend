@@ -8,9 +8,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | `driver` selecciona la implementación del puerto AlmacenArchivos.
-    | `disco` es el disco de Laravel donde se guardan los archivos.
-    | Hoy solo existe `local` (disco `public`). Para S3/Garage ver
-    | Features\Archivos\Data\AlmacenS3Compatible.
+    | `disco` es el disco de Laravel donde se guardan las imágenes y los
+    | adjuntos de comunicados. Para S3: `ARCHIVOS_DRIVER=s3`,
+    | `ARCHIVOS_DISCO=s3` y el disco `s3` de config/filesystems.php.
     |
     */
 
@@ -42,10 +42,22 @@ return [
 
     'carpetas' => [
         'paquetes',
-        'proyectos',
         'servicios',
         'marketplace',
         'comunicados',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Documentos del asistente
+    |--------------------------------------------------------------------------
+    |
+    | El asistente necesita una ruta física para extraer el texto del PDF.
+    | Sus documentos se mantienen en un disco local, separados del almacén
+    | de imágenes, aunque `driver` apunte a S3.
+    |
+    */
+
+    'documentos_disco' => env('ARCHIVOS_DOCUMENTOS_DISCO', 'public'),
 
 ];
