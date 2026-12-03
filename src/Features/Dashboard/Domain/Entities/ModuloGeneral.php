@@ -19,7 +19,6 @@ enum ModuloGeneral: string
     case CambioUnidadResidente = 'cambio_unidad_residente';
     case SolicitudesResidente = 'solicitudes_residente';
     case RegistroEmpleados = 'registro_empleados';
-    case PersonasExternasOficios = 'personas_externas_oficios';
     case AlertasNoticias = 'alertas_noticias';
     case AsistenteIaAdmin = 'asistente_ia_admin';
     case ServiciosRecomendados = 'servicios_recomendados';
@@ -36,7 +35,6 @@ enum ModuloGeneral: string
             self::CambioUnidadResidente => 'Cambio de unidad de residente',
             self::SolicitudesResidente => 'Solicitudes de nuevo residente',
             self::RegistroEmpleados => 'Registro de otros empleados',
-            self::PersonasExternasOficios => 'Personas externas para oficios',
             self::AlertasNoticias => 'Alertas y noticias',
             self::AsistenteIaAdmin => 'IA admin',
             self::ServiciosRecomendados => 'Servicios recomendados',
@@ -55,7 +53,6 @@ enum ModuloGeneral: string
             self::CambioUnidadResidente => 'Gestiona el cambio de unidad de un residente.',
             self::SolicitudesResidente => 'Acepta o rechaza solicitudes de nuevos residentes.',
             self::RegistroEmpleados => 'Registra al personal de aseo y otros empleados.',
-            self::PersonasExternasOficios => 'Registra personas externas que realizan oficios.',
             self::AlertasNoticias => 'Crea alertas y noticias para la comunidad.',
             self::AsistenteIaAdmin => 'Carga el documento PDF que usará la IA para responder a los residentes.',
             self::ServiciosRecomendados => 'Directorio de trabajadores y servicios recomendados para el edificio.',
