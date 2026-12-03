@@ -34,6 +34,12 @@ final class RechazarReservaUseCase
             throw ReservaInvalidaException::porque('Debes indicar el motivo del rechazo.');
         }
 
+        if (mb_strlen($motivoRechazo) > 100) {
+            throw ReservaInvalidaException::porque(
+                'El motivo del rechazo no puede superar los 100 caracteres.'
+            );
+        }
+
         $actualizada = $this->reservas->actualizar($id, $proyectoId, [
             'estado' => EstadoReserva::Rechazada->value,
             'motivo_rechazo' => $motivoRechazo,
