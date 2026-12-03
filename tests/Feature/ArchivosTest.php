@@ -46,6 +46,14 @@ final class ArchivosTest extends TestCase
         Storage::disk('public')->assertExists($nueva);
     }
 
+    public function test_el_disco_s3_envia_acl_compatible_con_bucket_owner_enforced(): void
+    {
+        $this->assertSame(
+            'bucket-owner-full-control',
+            config('filesystems.disks.s3.options.ACL'),
+        );
+    }
+
     public function test_url_y_existe_toleran_rutas_vacias(): void
     {
         $this->assertNull($this->almacen->url(null));

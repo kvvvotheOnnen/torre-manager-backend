@@ -53,7 +53,8 @@ La estrategia elegida es bucket privado + CloudFront con Origin Access Control. 
 
 - Crear el bucket en la región configurada en `AWS_DEFAULT_REGION`.
 - Bloquear todo el acceso público (Block Public Access: las cuatro opciones activas).
-- No habilitar ACLs; usar solo políticas de bucket.
+- Object Ownership: `Bucket owner enforced` (ACLs deshabilitadas); usar solo políticas de bucket.
+- El disco `s3` envía `ACL: bucket-owner-full-control`, que S3 acepta en buckets con ACLs deshabilitadas. CloudFront + OAC no necesita ACLs públicas.
 
 ### 2. Distribución CloudFront
 
@@ -102,6 +103,7 @@ La aplicación necesita leer, escribir, borrar y listar solo las cuatro carpetas
       "Effect": "Allow",
       "Action": [
         "s3:PutObject",
+        "s3:PutObjectAcl",
         "s3:GetObject",
         "s3:DeleteObject"
       ],
