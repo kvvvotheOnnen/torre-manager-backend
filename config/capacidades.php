@@ -31,6 +31,8 @@ return [
             'gastos.ver_metricas',
             'gastos.ver_pagos',
             'residentes.gestionar',
+            'conserjes.ver',
+            'conserjes.gestionar',
             'asistente.gestionar',
             'paqueteria.ver',
             'paqueteria.gestionar',

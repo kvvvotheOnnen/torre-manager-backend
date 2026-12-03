@@ -24,6 +24,8 @@ use Features\Comunicados\Data\Listeners\NotificarComunicadoPublicado;
 use Features\Comunicados\Data\Repositories\ComunicadosRepository;
 use Features\Comunicados\Domain\Events\ComunicadoPublicado;
 use Features\Comunicados\Domain\Repositories\ComunicadosRepositoryInterface;
+use Features\Conserjes\Data\Repositories\ConserjeRepository;
+use Features\Conserjes\Domain\Repositories\ConserjeRepositoryInterface;
 use Features\ControlAcceso\Data\Repositories\ControlAccesoRepository;
 use Features\ControlAcceso\Domain\Repositories\ControlAccesoRepositoryInterface;
 use Features\Correo\Data\Repositories\CorreoResendRepository;
@@ -124,6 +126,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(NotificacionesRepositoryInterface::class, NotificacionesRepository::class);
         $this->app->bind(ReservasRepositoryInterface::class, ReservasRepository::class);
         $this->app->bind(ComunicadosRepositoryInterface::class, ComunicadosRepository::class);
+        $this->app->bind(ConserjeRepositoryInterface::class, ConserjeRepository::class);
         $this->app->bind(ControlAccesoRepositoryInterface::class, ControlAccesoRepository::class);
         $this->app->bind(ResidenteRepositoryInterface::class, ResidenteRepository::class);
         $this->app->bind(SuperadminRepositoryInterface::class, SuperadminRepository::class);

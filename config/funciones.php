@@ -122,6 +122,17 @@ return [
             'requiere_modulo' => 'solicitudes_residente',
         ],
         [
+            'id' => 'registro_conserjes',
+            'titulo' => 'Registro de conserjes',
+            'descripcion' => 'Registra y administra los conserjes del recinto.',
+            'icono' => 'badge',
+            'capacidades' => ['conserjes.ver'],
+            'acciones' => ['gestionar' => 'conserjes.gestionar'],
+            'ambito' => 'proyecto',
+            'ruta' => '/admin/modulos/registro_conserjes',
+            'requiere_modulo' => 'registro_conserjes',
+        ],
+        [
             'id' => 'alertas_noticias',
             'titulo' => 'Alertas y noticias',
             'descripcion' => 'Comunicados y avisos para la comunidad.',

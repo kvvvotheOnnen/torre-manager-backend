@@ -29,6 +29,13 @@ interface MembresiaProyectoRepositoryInterface
     public function tieneUnidadActualEnProyecto(string $usuarioId, string $proyectoId): bool;
 
     /**
+     * Indica si el usuario tiene alguna membresía activa con uno de los roles.
+     *
+     * @param  Rol[]  $roles
+     */
+    public function tieneMembresiaActivaConRoles(string $usuarioId, array $roles): bool;
+
+    /**
      * Usuarios con membresía activa en el proyecto y alguno de los roles dados.
      *
      * @param  Rol[]  $roles

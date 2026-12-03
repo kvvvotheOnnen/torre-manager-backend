@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Acceso\Domain\Entities\VinculoUnidad;
+use Features\Acceso\Domain\Exceptions\SeparacionRolesException;
 use Features\Acceso\Domain\Exceptions\UnidadNoDisponibleException;
 use Features\Acceso\Domain\Exceptions\VinculoNoEncontradoException;
 use Features\Acceso\Domain\Repositories\VinculoUnidadRepositoryInterface;
@@ -112,6 +113,8 @@ final class VinculoUnidadController extends Controller
             );
         } catch (UnidadNoDisponibleException $exception) {
             return response()->json(['message' => $exception->getMessage()], 404);
+        } catch (SeparacionRolesException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
         }
 
         return response()->json($this->serializar($vinculo), 201);
