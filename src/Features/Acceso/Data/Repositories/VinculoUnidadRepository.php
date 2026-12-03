@@ -179,6 +179,21 @@ final class VinculoUnidadRepository implements VinculoUnidadRepositoryInterface
             ->exists();
     }
 
+    public function tieneVinculosActivos(string $usuarioId): bool
+    {
+        return UnidadUsuario::query()
+            ->where('usuario_id', $usuarioId)
+            ->where('es_actual', true)
+            ->exists();
+    }
+
+    public function tieneResidenteLegacy(string $usuarioId): bool
+    {
+        return UnidadPrincipal::query()
+            ->where('residente_id', $usuarioId)
+            ->exists();
+    }
+
     public function contextoUnidad(string $unidadPrincipalId): ?UnidadContexto
     {
         $unidad = UnidadPrincipal::query()

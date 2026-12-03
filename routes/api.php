@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AsistenteAdminController;
 use App\Http\Controllers\Api\AsistenteResidenteController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ComunicadosController;
+use App\Http\Controllers\Api\ConserjesController;
 use App\Http\Controllers\Api\ControlAccesoController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FuncionesDashboardController;
@@ -114,6 +115,16 @@ Route::middleware(['auth:sanctum', 'role.proyecto:administrador,conserje,superad
     Route::get('solicitudes-residentes/{id}', [SolicitudResidenteController::class, 'show'])->whereNumber('id');
     Route::post('solicitudes-residentes/{id}/aprobar', [SolicitudResidenteController::class, 'aprobar'])->whereNumber('id');
     Route::post('solicitudes-residentes/{id}/rechazar', [SolicitudResidenteController::class, 'rechazar'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:conserjes.ver'])->prefix('admin/conserjes')->group(function (): void {
+    Route::get('/', [ConserjesController::class, 'index']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:conserjes.gestionar'])->prefix('admin/conserjes')->group(function (): void {
+    Route::post('/', [ConserjesController::class, 'store']);
+    Route::post('vincular', [ConserjesController::class, 'vincular']);
+    Route::patch('{usuario}/estado', [ConserjesController::class, 'cambiarEstado'])->whereNumber('usuario');
 });
 
 Route::middleware(['auth:sanctum', 'puede:paqueteria.gestionar'])->group(function (): void {

@@ -37,6 +37,10 @@ return [
         'solicitudes_residente' => [
             'residentes.gestionar',
         ],
+        'registro_conserjes' => [
+            'conserjes.ver',
+            'conserjes.gestionar',
+        ],
         'asistente_ia_admin' => [
             'asistente.gestionar',
         ],

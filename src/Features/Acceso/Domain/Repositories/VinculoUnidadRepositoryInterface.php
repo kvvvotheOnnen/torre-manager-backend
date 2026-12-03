@@ -48,6 +48,12 @@ interface VinculoUnidadRepositoryInterface
 
     public function esOcupanteActual(string $unidadPrincipalId, string $usuarioId): bool;
 
+    /** Indica si el usuario tiene algún vínculo actual con una unidad. */
+    public function tieneVinculosActivos(string $usuarioId): bool;
+
+    /** Indica si el usuario es el ocupante legado de alguna unidad. */
+    public function tieneResidenteLegacy(string $usuarioId): bool;
+
     /** Contexto de una unidad con su proyecto y ocupantes actuales. */
     public function contextoUnidad(string $unidadPrincipalId): ?UnidadContexto;
 

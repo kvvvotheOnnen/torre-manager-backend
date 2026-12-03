@@ -207,7 +207,7 @@ class VinculosUnidadTest extends TestCase
         ]);
     }
 
-    public function test_asignar_ocupante_no_degrada_roles_superiores(): void
+    public function test_asignar_ocupante_no_degrada_rol_propietario_y_rechaza_staff(): void
     {
         [$proyecto, $unidad] = $this->estructura();
         $admin = $this->adminDe($proyecto);
@@ -217,21 +217,25 @@ class VinculosUnidadTest extends TestCase
 
         Sanctum::actingAs($admin);
 
-        foreach ([[$otroAdmin, Rol::Administrador], [$propietario, Rol::Propietario]] as [$usuario, $rolEsperado]) {
-            $this->postJson('/api/admin/unidades/'.$unidad->getKey().'/vinculos', [
-                'usuario_id' => $usuario->getKey(),
-                'tipo_vinculo' => 'arrendatario',
-                'fecha_inicio' => '2026-01-01',
-            ], ['X-Proyecto-Id' => (string) $proyecto->getKey()])->assertCreated();
+        $this->postJson('/api/admin/unidades/'.$unidad->getKey().'/vinculos', [
+            'usuario_id' => $otroAdmin->getKey(),
+            'tipo_vinculo' => 'arrendatario',
+            'fecha_inicio' => '2026-01-01',
+        ], ['X-Proyecto-Id' => (string) $proyecto->getKey()])->assertStatus(422);
 
-            $this->assertSame(
-                $rolEsperado->value,
-                ProyectoUsuario::query()
-                    ->where('proyecto_id', $proyecto->getKey())
-                    ->where('usuario_id', $usuario->getKey())
-                    ->value('rol'),
-            );
-        }
+        $this->postJson('/api/admin/unidades/'.$unidad->getKey().'/vinculos', [
+            'usuario_id' => $propietario->getKey(),
+            'tipo_vinculo' => 'arrendatario',
+            'fecha_inicio' => '2026-01-01',
+        ], ['X-Proyecto-Id' => (string) $proyecto->getKey()])->assertCreated();
+
+        $this->assertSame(
+            Rol::Propietario->value,
+            ProyectoUsuario::query()
+                ->where('proyecto_id', $proyecto->getKey())
+                ->where('usuario_id', $propietario->getKey())
+                ->value('rol'),
+        );
     }
 
     /** @return array{Proyecto, UnidadPrincipal} */

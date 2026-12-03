@@ -3,6 +3,7 @@
 namespace Features\SolicitudesResidente\Domain\UseCases;
 
 use Features\Acceso\Domain\Entities\TipoVinculo;
+use Features\Acceso\Domain\Exceptions\SeparacionRolesException;
 use Features\Acceso\Domain\UseCases\AsignarVinculoUnidadUseCase;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
 use Features\SolicitudesResidente\Domain\Entities\SolicitudResidente;
@@ -55,15 +56,19 @@ final class AprobarSolicitudUseCase
                 );
             }
 
-            $this->asignarVinculo->execute(
-                $solicitud->unidadPrincipalId(),
-                $principal->usuarioId(),
-                $solicitud->proyectoId(),
-                $principal->tipoVinculo(),
-                now()->toDateString(),
-                null,
-                notificar: false,
-            );
+            try {
+                $this->asignarVinculo->execute(
+                    $solicitud->unidadPrincipalId(),
+                    $principal->usuarioId(),
+                    $solicitud->proyectoId(),
+                    $principal->tipoVinculo(),
+                    now()->toDateString(),
+                    null,
+                    notificar: false,
+                );
+            } catch (SeparacionRolesException $exception) {
+                throw SolicitudInvalidaException::porque($exception->getMessage());
+            }
 
             $this->solicitudes->transferirMascotasAUnidad($solicitudId, $solicitud->unidadPrincipalId());
 
