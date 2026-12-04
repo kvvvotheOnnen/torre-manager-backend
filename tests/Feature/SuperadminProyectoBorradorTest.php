@@ -373,6 +373,57 @@ class SuperadminProyectoBorradorTest extends TestCase
         $this->assertDatabaseCount('instalaciones_extra', 0);
     }
 
+    public function test_guarda_torre_con_pisos_excepcion(): void
+    {
+        $this->autenticarSuperadmin();
+
+        $id = $this->postJson('/api/superadmin/proyectos/borrador', [
+            'nombre' => 'Torres con excepción',
+        ])->assertCreated()->json('id');
+
+        $this->patchJson("/api/superadmin/proyectos/{$id}/borrador", [
+            'tipo_condominio' => 'torres',
+        ])->assertOk();
+
+        $this->patchJson("/api/superadmin/proyectos/{$id}/borrador", [
+            'agrupaciones' => [
+                [
+                    'nombre' => 'Torre A',
+                    'tipo' => 'torre',
+                    'piso_desde' => 1,
+                    'piso_hasta' => 3,
+                    'unidades_por_piso' => 2,
+                    'pisos_excepcion' => [
+                        [
+                            'piso' => 2,
+                            'unidades' => [
+                                ['tipo' => 'simple'],
+                                ['identificador' => 'Quincho', 'tipo' => 'instalacion'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])->assertOk();
+
+        $this->assertDatabaseCount('unidades_principales', 5);
+        $this->assertDatabaseHas('unidades_principales', ['identificador' => 'Torre A-201']);
+        $this->assertDatabaseMissing('unidades_principales', ['identificador' => 'Torre A-202']);
+        $this->assertDatabaseCount('instalaciones_extra', 0);
+
+        $this->patchJson("/api/superadmin/proyectos/{$id}/borrador", [
+            'instalaciones' => [
+                ['nombre' => 'Quincho', 'capacidad' => 80, 'descripcion' => 'Sala de fiestas'],
+            ],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('instalaciones_extra', [
+            'proyecto_id' => $id,
+            'nombre' => 'Quincho',
+            'capacidad' => 80,
+        ]);
+    }
+
     public function test_rechaza_piso_excepcion_fuera_del_rango(): void
     {
         $this->autenticarSuperadmin();
