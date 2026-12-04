@@ -115,4 +115,37 @@ class NormalizadorEstructuraProyectoTest extends TestCase
             $agrupaciones[0]['identificadores'],
         );
     }
+
+    public function test_torre_con_piso_excepcion_usa_la_base_de_la_torre(): void
+    {
+        $agrupaciones = $this->normalizador()->normalizar(TipoCondominio::Torres, [
+            [
+                'nombre' => 'Torre A',
+                'tipo' => 'torre',
+                'piso_desde' => 1,
+                'piso_hasta' => 3,
+                'unidades_por_piso' => 2,
+                'pisos_excepcion' => [
+                    [
+                        'piso' => 2,
+                        'unidades' => [
+                            ['tipo' => 'simple'],
+                            ['identificador' => 'Quincho', 'tipo' => 'instalacion'],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->assertSame(
+            [
+                'Torre A-101',
+                'Torre A-102',
+                'Torre A-301',
+                'Torre A-302',
+                'Torre A-201',
+            ],
+            $agrupaciones[0]['identificadores'],
+        );
+    }
 }
