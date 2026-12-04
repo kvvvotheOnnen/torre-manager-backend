@@ -5,6 +5,7 @@ namespace Features\Acceso\Data\Repositories;
 use App\Models\UnidadPrincipal;
 use App\Models\UnidadUsuario;
 use Features\Acceso\Domain\Entities\TipoVinculo;
+use Features\Acceso\Domain\Entities\UnidadConOcupantesActivos;
 use Features\Acceso\Domain\Entities\UnidadContexto;
 use Features\Acceso\Domain\Entities\VinculoUnidad;
 use Features\Acceso\Domain\Exceptions\VinculoNoEncontradoException;
@@ -220,6 +221,188 @@ final class VinculoUnidadRepository implements VinculoUnidadRepositoryInterface
         return $query->get()->map(fn (UnidadPrincipal $unidad) => $this->aContexto($unidad))->all();
     }
 
+    public function listarOcupacionesActivasPorProyecto(
+        string $proyectoId,
+        ?string $busqueda = null,
+    ): array {
+        $query = UnidadUsuario::query()
+            ->with(['usuario', 'unidadPrincipal.agrupacion'])
+            ->where('es_actual', true)
+            ->whereIn('tipo_vinculo', $this->tiposOcupacion())
+            ->whereHas(
+                'unidadPrincipal.agrupacion',
+                fn ($q) => $q->where('proyecto_id', $proyectoId),
+            );
+
+        $this->aplicarBusquedaOcupantes($query, $busqueda);
+
+        return $query
+            ->orderBy('unidad_principal_id')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (UnidadUsuario $vinculo) => $this->toEntity($vinculo))
+            ->all();
+    }
+
+    public function unidadesConOcupantesActivos(
+        string $proyectoId,
+        ?string $busqueda = null,
+    ): array {
+        $query = UnidadPrincipal::query()
+            ->with(['agrupacion', 'vinculos.usuario'])
+            ->whereHas('agrupacion', fn ($q) => $q->where('proyecto_id', $proyectoId));
+
+        $termino = trim((string) $busqueda);
+
+        if ($termino !== '') {
+            $busquedaLike = '%'.$termino.'%';
+
+            $query->where(function ($q) use ($busquedaLike): void {
+                $q->whereLike('identificador', $busquedaLike)
+                    ->orWhereHas(
+                        'agrupacion',
+                        fn ($agrupacion) => $agrupacion->whereLike('nombre', $busquedaLike),
+                    );
+            });
+        }
+
+        return $query
+            ->orderBy('identificador')
+            ->get()
+            ->map(function (UnidadPrincipal $unidad): UnidadConOcupantesActivos {
+                $propietario = $unidad->vinculos->first(
+                    fn (UnidadUsuario $vinculo) => $vinculo->es_actual
+                        && $vinculo->tipo_vinculo === TipoVinculo::Propietario->value,
+                );
+
+                $ocupantes = $unidad->vinculos
+                    ->filter(
+                        fn (UnidadUsuario $vinculo) => $vinculo->es_actual
+                            && in_array($vinculo->tipo_vinculo, $this->tiposOcupacion(), true),
+                    )
+                    ->map(fn (UnidadUsuario $vinculo) => $this->aVinculoConUnidad($vinculo, $unidad))
+                    ->values()
+                    ->all();
+
+                return new UnidadConOcupantesActivos(
+                    id: (string) $unidad->getKey(),
+                    identificador: (string) $unidad->identificador,
+                    agrupacionNombre: $unidad->agrupacion?->nombre,
+                    propietario: $propietario !== null
+                        ? $this->aVinculoConUnidad($propietario, $unidad)
+                        : null,
+                    ocupantes: $ocupantes,
+                );
+            })
+            ->all();
+    }
+
+    public function tieneOcupacionActiva(string $unidadPrincipalId): bool
+    {
+        return UnidadUsuario::query()
+            ->where('unidad_principal_id', $unidadPrincipalId)
+            ->where('es_actual', true)
+            ->whereIn('tipo_vinculo', $this->tiposOcupacion())
+            ->exists();
+    }
+
+    public function bloquearUnidad(string $unidadPrincipalId, string $proyectoId): bool
+    {
+        return UnidadPrincipal::query()
+            ->whereKey($unidadPrincipalId)
+            ->whereHas('agrupacion', fn ($q) => $q->where('proyecto_id', $proyectoId))
+            ->lockForUpdate()
+            ->first() !== null;
+    }
+
+    public function cerrarOcupacionesActivasDeUnidad(
+        string $unidadPrincipalId,
+        string $fechaFin,
+    ): array {
+        $vinculos = UnidadUsuario::query()
+            ->with(['usuario', 'unidadPrincipal.agrupacion'])
+            ->where('unidad_principal_id', $unidadPrincipalId)
+            ->where('es_actual', true)
+            ->whereIn('tipo_vinculo', $this->tiposOcupacion())
+            ->orderBy('id')
+            ->get();
+
+        if ($vinculos->isEmpty()) {
+            return [];
+        }
+
+        UnidadUsuario::query()
+            ->whereIn('id', $vinculos->pluck('id'))
+            ->update([
+                'fecha_fin' => $fechaFin,
+                'es_actual' => false,
+                'updated_at' => now(),
+            ]);
+
+        return $vinculos
+            ->map(fn (UnidadUsuario $vinculo) => $this->toEntity($vinculo))
+            ->all();
+    }
+
+    public function resincronizarOcupanteLegacy(string $unidadPrincipalId): void
+    {
+        $usuarioId = UnidadUsuario::query()
+            ->where('unidad_principal_id', $unidadPrincipalId)
+            ->where('es_actual', true)
+            ->whereIn('tipo_vinculo', $this->tiposOcupacion())
+            ->orderByRaw(
+                "case when tipo_vinculo = 'arrendatario' then 0 "
+                ."when tipo_vinculo = 'residente' then 1 else 2 end",
+            )
+            ->orderBy('id')
+            ->value('usuario_id');
+
+        UnidadPrincipal::query()
+            ->whereKey($unidadPrincipalId)
+            ->update(['residente_id' => $usuarioId]);
+    }
+
+    private function aplicarBusquedaOcupantes($query, ?string $busqueda): void
+    {
+        $termino = trim((string) $busqueda);
+
+        if ($termino === '') {
+            return;
+        }
+
+        $busquedaLike = '%'.$termino.'%';
+
+        $query->where(function ($q) use ($busquedaLike): void {
+            $q->whereHas(
+                'usuario',
+                fn ($usuario) => $usuario
+                    ->whereLike('nombre', $busquedaLike)
+                    ->orWhereLike('rut', $busquedaLike)
+                    ->orWhereLike('email', $busquedaLike),
+            )->orWhereHas(
+                'unidadPrincipal',
+                fn ($unidad) => $unidad->whereLike('identificador', $busquedaLike),
+            );
+        });
+    }
+
+    /** @return string[] */
+    private function tiposOcupacion(): array
+    {
+        return [
+            TipoVinculo::Arrendatario->value,
+            TipoVinculo::Residente->value,
+            TipoVinculo::Familiar->value,
+        ];
+    }
+
+    private function aVinculoConUnidad(UnidadUsuario $vinculo, UnidadPrincipal $unidad): VinculoUnidad
+    {
+        $vinculo->setRelation('unidadPrincipal', $unidad);
+
+        return $this->toEntity($vinculo);
+    }
+
     private function aContexto(UnidadPrincipal $unidad): UnidadContexto
     {
         $propietario = $unidad->vinculos
@@ -261,6 +444,8 @@ final class VinculoUnidadRepository implements VinculoUnidadRepositoryInterface
                 ? (string) $vinculo->unidadPrincipal->agrupacion->proyecto_id
                 : null,
             agrupacionNombre: $vinculo->unidadPrincipal?->agrupacion?->nombre,
+            usuarioRut: $vinculo->usuario?->rut,
+            usuarioEmail: $vinculo->usuario?->email,
         );
     }
 }

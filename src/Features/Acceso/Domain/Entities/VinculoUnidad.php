@@ -16,6 +16,8 @@ final class VinculoUnidad
         private readonly ?string $unidadIdentificador = null,
         private readonly ?string $proyectoId = null,
         private readonly ?string $agrupacionNombre = null,
+        private readonly ?string $usuarioRut = null,
+        private readonly ?string $usuarioEmail = null,
     ) {}
 
     public function id(): string
@@ -71,5 +73,15 @@ final class VinculoUnidad
     public function agrupacionNombre(): ?string
     {
         return $this->agrupacionNombre;
+    }
+
+    public function usuarioRut(): ?string
+    {
+        return $this->usuarioRut;
+    }
+
+    public function usuarioEmail(): ?string
+    {
+        return $this->usuarioEmail;
     }
 }
