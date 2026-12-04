@@ -4,10 +4,12 @@ namespace App\Providers;
 
 use Features\Acceso\Data\Listeners\NotificarVinculoAsignado;
 use Features\Acceso\Data\Listeners\NotificarVinculoCerrado;
+use Features\Acceso\Data\Repositories\HistorialCambioUnidadRepository;
 use Features\Acceso\Data\Repositories\MembresiaProyectoRepository;
 use Features\Acceso\Data\Repositories\VinculoUnidadRepository;
 use Features\Acceso\Domain\Events\VinculoAsignado;
 use Features\Acceso\Domain\Events\VinculoCerrado;
+use Features\Acceso\Domain\Repositories\HistorialCambioUnidadRepositoryInterface;
 use Features\Acceso\Domain\Repositories\MembresiaProyectoRepositoryInterface;
 use Features\Acceso\Domain\Repositories\VinculoUnidadRepositoryInterface;
 use Features\Archivos\Data\FabricaAlmacenes;
@@ -106,6 +108,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SolicitudResidenteRepositoryInterface::class, SolicitudResidenteRepository::class);
         $this->app->bind(RegistroResidenteRepositoryInterface::class, RegistroResidenteRepository::class);
         $this->app->bind(VinculoUnidadRepositoryInterface::class, VinculoUnidadRepository::class);
+        $this->app->bind(HistorialCambioUnidadRepositoryInterface::class, HistorialCambioUnidadRepository::class);
         $this->app->bind(DocumentoRepositoryInterface::class, DocumentoRepository::class);
         $this->app->bind(ExtractorPdfInterface::class, PdfTextExtractor::class);
         $this->app->bind(ModeloIARepositoryInterface::class, OllamaRepository::class);

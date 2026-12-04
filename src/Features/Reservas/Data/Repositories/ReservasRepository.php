@@ -119,6 +119,37 @@ final class ReservasRepository implements ReservasRepositoryInterface
         return $this->aEntidad($reserva);
     }
 
+    public function reasignarUnidadDeReservasFuturas(
+        string $proyectoId,
+        string $usuarioId,
+        string $unidadOrigenId,
+        string $unidadDestinoId,
+        string $fechaCorte,
+    ): array {
+        $ids = ReservaModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('usuario_id', $usuarioId)
+            ->where('unidad_principal_id', $unidadOrigenId)
+            ->whereDate('fecha', '>', $fechaCorte)
+            ->whereIn('estado', $this->estadosActivos())
+            ->pluck('id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        ReservaModel::query()
+            ->whereIn('id', $ids)
+            ->update([
+                'unidad_principal_id' => $unidadDestinoId,
+                'updated_at' => now(),
+            ]);
+
+        return $ids;
+    }
+
     public function crear(array $datos): Reserva
     {
         $reserva = ReservaModel::query()->create($datos);

@@ -37,6 +37,11 @@ return [
         'solicitudes_residente' => [
             'residentes.gestionar',
         ],
+        'cambio_unidad_residente' => [
+            'residentes.cambiar_unidad',
+            'residentes.liberar_unidad',
+            'residentes.ver_historial_unidad',
+        ],
         'registro_conserjes' => [
             'conserjes.ver',
             'conserjes.gestionar',
