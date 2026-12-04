@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Comunicado;
 use App\Models\Paquete;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -72,6 +73,13 @@ final class LimpiarArchivosHuerfanos extends Command
             $rutas = array_merge($rutas, DB::table('publicaciones_marketplace')
                 ->whereNotNull('foto_path')
                 ->pluck('foto_path')
+                ->all());
+        }
+
+        if (Schema::hasTable('comunicados')) {
+            $rutas = array_merge($rutas, Comunicado::query()
+                ->whereNotNull('archivo_ruta')
+                ->pluck('archivo_ruta')
                 ->all());
         }
 
