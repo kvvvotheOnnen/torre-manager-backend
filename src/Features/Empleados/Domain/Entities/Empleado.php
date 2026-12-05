@@ -8,6 +8,7 @@ final class Empleado
         private readonly string $id,
         private readonly string $proyectoId,
         private readonly string $nombreCompleto,
+        private readonly string $ocupacion,
         private readonly string $rut,
         private readonly string $telefono,
         private readonly string $telefonoEmergencia,
@@ -29,6 +30,11 @@ final class Empleado
     public function nombreCompleto(): string
     {
         return $this->nombreCompleto;
+    }
+
+    public function ocupacion(): string
+    {
+        return $this->ocupacion;
     }
 
     public function rut(): string

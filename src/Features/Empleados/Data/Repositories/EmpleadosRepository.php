@@ -35,6 +35,7 @@ final class EmpleadosRepository implements EmpleadosRepositoryInterface
             $modelo = EmpleadoModel::query()->create([
                 'proyecto_id' => $proyectoId,
                 'nombre_completo' => $datos['nombre_completo'],
+                'ocupacion' => $datos['ocupacion'],
                 'rut' => $datos['rut'],
                 'telefono' => $datos['telefono'],
                 'telefono_emergencia' => $datos['telefono_emergencia'],
@@ -180,6 +181,7 @@ final class EmpleadosRepository implements EmpleadosRepositoryInterface
             id: (string) $modelo->getKey(),
             proyectoId: (string) $modelo->proyecto_id,
             nombreCompleto: (string) $modelo->nombre_completo,
+            ocupacion: (string) ($modelo->ocupacion ?? ''),
             rut: (string) $modelo->rut,
             telefono: (string) $modelo->telefono,
             telefonoEmergencia: (string) $modelo->telefono_emergencia,

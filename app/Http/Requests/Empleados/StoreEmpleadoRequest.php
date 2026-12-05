@@ -19,6 +19,7 @@ final class StoreEmpleadoRequest extends FormRequest
     {
         return [
             'nombre_completo' => ['required', 'string', 'max:255'],
+            'ocupacion' => ['required', 'string', 'max:150'],
             'rut' => ['required', 'string', 'max:12', new RutChileno],
             'telefono' => ['required', 'string', 'max:30'],
             'telefono_emergencia' => ['required', 'string', 'max:30'],

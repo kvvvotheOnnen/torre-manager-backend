@@ -74,6 +74,7 @@ final class EmpleadosController extends Controller
                 proyectoId: $proyectoId,
                 usuarioId: (string) $request->user()->getAuthIdentifier(),
                 nombreCompleto: $request->string('nombre_completo')->toString(),
+                ocupacion: $request->string('ocupacion')->toString(),
                 rut: $request->string('rut')->toString(),
                 telefono: $request->string('telefono')->toString(),
                 telefonoEmergencia: $request->string('telefono_emergencia')->toString(),
@@ -156,6 +157,7 @@ final class EmpleadosController extends Controller
         return [
             'id' => $empleado->id(),
             'nombre_completo' => $empleado->nombreCompleto(),
+            'ocupacion' => $empleado->ocupacion(),
             'rut' => $empleado->rut(),
             'telefono' => $empleado->telefono(),
             'telefono_emergencia' => $empleado->telefonoEmergencia(),

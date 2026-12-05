@@ -13,7 +13,7 @@ interface EmpleadosRepositoryInterface
     public function obtener(string $id, string $proyectoId): Empleado;
 
     /**
-     * @param  array{nombre_completo: string, rut: string, telefono: string, telefono_emergencia: string}  $datos
+     * @param  array{nombre_completo: string, ocupacion: string, rut: string, telefono: string, telefono_emergencia: string}  $datos
      */
     public function crear(string $proyectoId, string $usuarioId, array $datos): Empleado;
 

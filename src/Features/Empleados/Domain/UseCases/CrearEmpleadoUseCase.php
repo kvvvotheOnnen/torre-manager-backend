@@ -24,16 +24,22 @@ final class CrearEmpleadoUseCase
         string $proyectoId,
         string $usuarioId,
         string $nombreCompleto,
+        string $ocupacion,
         string $rut,
         string $telefono,
         string $telefonoEmergencia,
     ): Empleado {
         $nombreCompleto = trim($nombreCompleto);
+        $ocupacion = trim($ocupacion);
         $telefono = trim($telefono);
         $telefonoEmergencia = trim($telefonoEmergencia);
 
         if ($nombreCompleto === '') {
             throw new InvalidArgumentException('El nombre del trabajador es obligatorio.');
+        }
+
+        if ($ocupacion === '') {
+            throw new InvalidArgumentException('La ocupación del trabajador es obligatoria.');
         }
 
         if ($telefono === '') {
@@ -52,6 +58,7 @@ final class CrearEmpleadoUseCase
 
         return $this->repository->crear($proyectoId, $usuarioId, [
             'nombre_completo' => $nombreCompleto,
+            'ocupacion' => $ocupacion,
             'rut' => $rutNormalizado,
             'telefono' => $telefono,
             'telefono_emergencia' => $telefonoEmergencia,

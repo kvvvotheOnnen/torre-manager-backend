@@ -13,6 +13,7 @@ final class Empleado extends Model
     protected $fillable = [
         'proyecto_id',
         'nombre_completo',
+        'ocupacion',
         'rut',
         'telefono',
         'telefono_emergencia',

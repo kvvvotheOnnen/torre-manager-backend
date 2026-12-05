@@ -29,11 +29,13 @@ class EmpleadosTest extends TestCase
     {
         $this->postJson('/api/empleados', [
             'nombre_completo' => 'María Pérez',
+            'ocupacion' => 'Personal de limpieza',
             'rut' => '12345678-5',
             'telefono' => '+56 9 1234 5678',
             'telefono_emergencia' => '+56 9 8765 4321',
         ], $this->cabecera())->assertCreated()
             ->assertJsonPath('empleado.nombre_completo', 'María Pérez')
+            ->assertJsonPath('empleado.ocupacion', 'Personal de limpieza')
             ->assertJsonPath('empleado.rut', '12345678-5')
             ->assertJsonPath('empleado.sueldo_bruto', null);
 
@@ -123,6 +125,7 @@ class EmpleadosTest extends TestCase
 
         $this->postJson('/api/empleados', [
             'nombre_completo' => 'Otra Persona',
+            'ocupacion' => 'Jardinero',
             'rut' => '12345678-5',
             'telefono' => '999999999',
             'telefono_emergencia' => '888888888',
@@ -136,6 +139,7 @@ class EmpleadosTest extends TestCase
 
         $this->postJson('/api/empleados', [
             'nombre_completo' => 'RUT Inválido',
+            'ocupacion' => 'Personal de aseo',
             'rut' => '12345678-9',
             'telefono' => '999999999',
             'telefono_emergencia' => '888888888',
@@ -153,6 +157,7 @@ class EmpleadosTest extends TestCase
 
             $this->postJson('/api/empleados', [
                 'nombre_completo' => 'No Permitido',
+                'ocupacion' => 'Jardinero',
                 'rut' => '11111111-1',
                 'telefono' => '999999999',
                 'telefono_emergencia' => '888888888',
@@ -189,6 +194,7 @@ class EmpleadosTest extends TestCase
     {
         return (string) $this->postJson('/api/empleados', [
             'nombre_completo' => 'María Pérez',
+            'ocupacion' => 'Personal de limpieza',
             'rut' => '12345678-5',
             'telefono' => '+56 9 1234 5678',
             'telefono_emergencia' => '+56 9 8765 4321',

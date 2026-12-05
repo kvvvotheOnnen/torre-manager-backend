@@ -13,8 +13,8 @@ y trazabilidad de acciones.
 ## Cambios realizados
 
 - Migraciones:
-  - `empleados`: proyecto, nombre completo, RUT único por proyecto, teléfonos,
-    sueldo bruto nullable y auditoría básica.
+  - `empleados`: proyecto, nombre completo, ocupación, RUT único por proyecto,
+    teléfonos, sueldo bruto nullable y auditoría básica.
   - `empleados_historial`: snapshot del trabajador, acción, sueldo anterior/nuevo,
     usuario y fecha.
 - Modelos Eloquent `Empleado` y `EmpleadoHistorial`.
@@ -52,6 +52,7 @@ y trazabilidad de acciones.
 - Migraciones ejecutadas en local:
   - `2026_12_04_000001_create_empleados_table`
   - `2026_12_04_000002_create_empleados_historial_table`
+  - `2026_12_04_000003_add_ocupacion_to_empleados_table`
 
 ## Pendientes
 
