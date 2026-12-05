@@ -46,6 +46,10 @@ return [
             'conserjes.ver',
             'conserjes.gestionar',
         ],
+        'registro_empleados' => [
+            'empleados.ver',
+            'empleados.gestionar',
+        ],
         'asistente_ia_admin' => [
             'asistente.gestionar',
         ],

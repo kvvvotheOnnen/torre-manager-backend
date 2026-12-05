@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ComunicadosController;
 use App\Http\Controllers\Api\ConserjesController;
 use App\Http\Controllers\Api\ControlAccesoController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\EmpleadosController;
 use App\Http\Controllers\Api\FuncionesDashboardController;
 use App\Http\Controllers\Api\GastosComunesAdminController;
 use App\Http\Controllers\Api\GastosComunesResidenteController;
@@ -160,6 +161,17 @@ Route::middleware(['auth:sanctum', 'puede:servicios.gestionar'])->group(function
     Route::post('servicios', [ServiciosController::class, 'store']);
     Route::put('servicios/{id}', [ServiciosController::class, 'update'])->whereNumber('id');
     Route::delete('servicios/{id}', [ServiciosController::class, 'destroy'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:empleados.ver'])->group(function (): void {
+    Route::get('empleados', [EmpleadosController::class, 'index']);
+    Route::get('empleados/historial', [EmpleadosController::class, 'historial']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:empleados.gestionar'])->group(function (): void {
+    Route::post('empleados', [EmpleadosController::class, 'store']);
+    Route::patch('empleados/{id}/sueldo', [EmpleadosController::class, 'actualizarSueldo'])->whereNumber('id');
+    Route::delete('empleados/{id}', [EmpleadosController::class, 'destroy'])->whereNumber('id');
 });
 
 Route::middleware(['auth:sanctum', 'puede:marketplace.ver'])->prefix('marketplace')->group(function (): void {

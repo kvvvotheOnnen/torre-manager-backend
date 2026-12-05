@@ -36,6 +36,8 @@ return [
             'residentes.ver_historial_unidad',
             'conserjes.ver',
             'conserjes.gestionar',
+            'empleados.ver',
+            'empleados.gestionar',
             'asistente.gestionar',
             'paqueteria.ver',
             'paqueteria.gestionar',
