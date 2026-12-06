@@ -162,6 +162,10 @@ Route::middleware(['auth:sanctum', 'puede:servicios.gestionar'])->group(function
     Route::delete('servicios/{id}', [ServiciosController::class, 'destroy'])->whereNumber('id');
 });
 
+Route::middleware(['auth:sanctum', 'puede:marketplace.gestionar'])->prefix('marketplace')->group(function (): void {
+    Route::get('operaciones', [MarketplaceController::class, 'operaciones']);
+});
+
 Route::middleware(['auth:sanctum', 'puede:marketplace.ver'])->prefix('marketplace')->group(function (): void {
     Route::get('publicaciones', [MarketplaceController::class, 'index']);
     Route::get('publicaciones/{id}', [MarketplaceController::class, 'show'])->whereNumber('id');

@@ -28,6 +28,14 @@ interface MarketplaceRepositoryInterface
     public function listarDeUsuario(string $usuarioId, string $proyectoId, EstadoPublicacion ...$estados): array;
 
     /**
+     * Publicaciones del proyecto en estados finales (vendida, retirada, eliminada),
+     * de todos los usuarios, con la más reciente primero.
+     *
+     * @return PublicacionMarketplace[]
+     */
+    public function listarOperaciones(string $proyectoId): array;
+
+    /**
      * @return PublicacionMarketplace[]
      */
     public function listarFavoritas(string $usuarioId, string $proyectoId): array;

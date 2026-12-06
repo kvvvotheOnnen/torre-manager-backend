@@ -11,6 +11,7 @@ use Features\Archivos\Domain\Contracts\AlmacenArchivos;
 use Features\Marketplace\Domain\Entities\CategoriaProducto;
 use Features\Marketplace\Domain\Entities\CondicionProducto;
 use Features\Marketplace\Domain\Entities\EstadoPublicacion;
+use Features\Marketplace\Domain\Entities\PublicacionMarketplace;
 use Features\Marketplace\Domain\Entities\PublicacionVisible;
 use Features\Marketplace\Domain\Exceptions\AccionMarketplaceNoPermitidaException;
 use Features\Marketplace\Domain\Exceptions\MotivoModeracionRequeridoException;
@@ -25,6 +26,7 @@ use Features\Marketplace\Domain\UseCases\EliminarPublicacionMarketplaceUseCase;
 use Features\Marketplace\Domain\UseCases\ListarFavoritosMarketplaceUseCase;
 use Features\Marketplace\Domain\UseCases\ListarHistorialMarketplaceUseCase;
 use Features\Marketplace\Domain\UseCases\ListarMisPublicacionesMarketplaceUseCase;
+use Features\Marketplace\Domain\UseCases\ListarOperacionesMarketplaceUseCase;
 use Features\Marketplace\Domain\UseCases\ListarPublicacionesMarketplaceUseCase;
 use Features\Marketplace\Domain\UseCases\ListarSolicitudesMarketplaceUseCase;
 use Features\Marketplace\Domain\UseCases\MarcarPublicacionVendidaUseCase;
@@ -43,6 +45,7 @@ final class MarketplaceController extends Controller
         private readonly ObtenerPublicacionMarketplaceUseCase $obtener,
         private readonly ListarMisPublicacionesMarketplaceUseCase $misPublicaciones,
         private readonly ListarHistorialMarketplaceUseCase $historial,
+        private readonly ListarOperacionesMarketplaceUseCase $listarOperaciones,
         private readonly ListarFavoritosMarketplaceUseCase $favoritos,
         private readonly CrearPublicacionMarketplaceUseCase $crear,
         private readonly ActualizarPublicacionMarketplaceUseCase $actualizar,
@@ -134,6 +137,22 @@ final class MarketplaceController extends Controller
     public function historial(Request $request): JsonResponse
     {
         return $this->listaSimple($request, fn (string $usuarioId, string $proyectoId) => $this->historial->execute($usuarioId, $proyectoId));
+    }
+
+    public function operaciones(Request $request): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+
+        if ($proyectoId === null) {
+            return response()->json(['message' => 'Proyecto no encontrado.'], 404);
+        }
+
+        return response()->json([
+            'publicaciones' => $this->serializarLista(
+                $this->listarOperaciones->execute($proyectoId),
+                $this->usuarioId($request),
+            ),
+        ]);
     }
 
     public function favoritos(Request $request): JsonResponse
@@ -451,20 +470,24 @@ final class MarketplaceController extends Controller
     }
 
     /**
-     * @param  PublicacionVisible[]  $publicaciones
+     * @param  array<int, PublicacionVisible|PublicacionMarketplace>  $publicaciones
      * @return array<int, array<string, mixed>>
      */
-    private function serializarLista(array $publicaciones): array
+    private function serializarLista(array $publicaciones, ?string $usuarioId = null): array
     {
-        return array_map(fn (PublicacionVisible $publicacion) => $this->serializar($publicacion), $publicaciones);
+        return array_map(
+            fn (PublicacionVisible|PublicacionMarketplace $publicacion) => $this->serializar($publicacion, $usuarioId),
+            $publicaciones,
+        );
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function serializar(PublicacionVisible $visible): array
+    private function serializar(PublicacionVisible|PublicacionMarketplace $item, ?string $usuarioId = null): array
     {
-        $publicacion = $visible->publicacion();
+        $visible = $item instanceof PublicacionVisible ? $item : null;
+        $publicacion = $visible?->publicacion() ?? $item;
 
         return [
             'id' => $publicacion->id(),
@@ -478,12 +501,12 @@ final class MarketplaceController extends Controller
             'estado' => $publicacion->estado()->value,
             'estado_etiqueta' => $publicacion->estado()->etiqueta(),
             'foto_url' => $this->almacen->url($publicacion->fotoPath()),
-            'es_mia' => $visible->esMia(),
-            'es_favorita' => $visible->esFavorita(),
-            'puede_editar' => $visible->puedeEditar(),
-            'puede_eliminar' => $visible->puedeEliminar(),
-            'puede_retirar' => $visible->puedeRetirar(),
-            'puede_marcar_vendida' => $visible->puedeMarcarVendida(),
+            'es_mia' => $visible?->esMia() ?? ($usuarioId !== null && $publicacion->esPropiaDe($usuarioId)),
+            'es_favorita' => $visible?->esFavorita() ?? false,
+            'puede_editar' => $visible?->puedeEditar() ?? false,
+            'puede_eliminar' => $visible?->puedeEliminar() ?? false,
+            'puede_retirar' => $visible?->puedeRetirar() ?? false,
+            'puede_marcar_vendida' => $visible?->puedeMarcarVendida() ?? false,
             'contacto_disponible' => false,
             'vendido_en' => $publicacion->vendidoEn(),
             'motivo_eliminacion' => $publicacion->motivoEliminacion(),
@@ -492,6 +515,8 @@ final class MarketplaceController extends Controller
             'motivo_rechazo' => $publicacion->motivoRechazo(),
             'rechazado_en' => $publicacion->rechazadoEn(),
             'creado_en' => $publicacion->creadoEn(),
+            'fecha_operacion' => $publicacion->fechaOperacion(),
+            'actualizado_en' => $publicacion->actualizadoEn(),
         ];
     }
 }

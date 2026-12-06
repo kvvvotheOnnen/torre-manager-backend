@@ -86,6 +86,21 @@ final class MarketplaceRepository implements MarketplaceRepositoryInterface
             ->all();
     }
 
+    public function listarOperaciones(string $proyectoId): array
+    {
+        return PublicacionModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereIn('estado', [
+                EstadoPublicacion::Vendida->value,
+                EstadoPublicacion::Retirada->value,
+                EstadoPublicacion::Eliminada->value,
+            ])
+            ->orderByDesc('updated_at')
+            ->get()
+            ->map(fn (PublicacionModel $modelo) => $this->aEntidad($modelo))
+            ->all();
+    }
+
     public function listarFavoritas(string $usuarioId, string $proyectoId): array
     {
         $limite = now()->subDays(3);
@@ -238,6 +253,7 @@ final class MarketplaceRepository implements MarketplaceRepositoryInterface
             motivoRechazo: $modelo->motivo_rechazo === null ? null : (string) $modelo->motivo_rechazo,
             rechazadoEn: $modelo->rechazado_en?->toIso8601String(),
             creadoEn: $modelo->created_at?->toIso8601String(),
+            actualizadoEn: $modelo->updated_at?->toIso8601String(),
         );
     }
 }
