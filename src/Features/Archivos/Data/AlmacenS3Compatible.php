@@ -7,12 +7,10 @@ use Features\Archivos\Domain\Contracts\AlmacenArchivos;
 /**
  * Almacén para S3 o servicios compatibles (Garage, MinIO, Wasabi).
  *
- * No está registrado en el contenedor de servicios: hoy `FabricaAlmacenes`
- * solo construye el almacén local. Para activarlo:
- *
- * 1. `composer require league/flysystem-aws-s3-v3`
- * 2. definir el disco `s3` en `config/filesystems.php` apuntando a Garage/S3;
- * 3. `ARCHIVOS_DRIVER=s3` y `ARCHIVOS_DISCO=s3` en el entorno.
+ * `FabricaAlmacenes` lo construye cuando `ARCHIVOS_DRIVER=s3`; el disco `s3`
+ * se define en `config/filesystems.php`. Los documentos del asistente no
+ * usan esta implementación: `AppServiceProvider` los mantiene en un disco
+ * local porque necesitan una ruta física para extraer texto.
  *
  * Como el contrato solo habla de rutas lógicas y contenido, cambiar de disco
  * no altera controladores, modelos ni el cliente Flutter.

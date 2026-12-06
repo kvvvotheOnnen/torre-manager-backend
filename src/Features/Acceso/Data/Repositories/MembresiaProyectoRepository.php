@@ -109,6 +109,21 @@ final class MembresiaProyectoRepository implements MembresiaProyectoRepositoryIn
             ->exists();
     }
 
+    public function tieneMembresiaActivaConRoles(string $usuarioId, array $roles): bool
+    {
+        $valores = array_map(static fn (Rol $rol) => $rol->value, $roles);
+
+        if ($valores === []) {
+            return false;
+        }
+
+        return ProyectoUsuario::query()
+            ->where('usuario_id', $usuarioId)
+            ->where('estado', 'activo')
+            ->whereIn('rol', $valores)
+            ->exists();
+    }
+
     public function usuariosIdsConRoles(string $proyectoId, array $roles): array
     {
         $valores = array_map(static fn (Rol $rol) => $rol->value, $roles);

@@ -230,6 +230,53 @@ final class ReservasTest extends TestCase
             ->assertJsonStructure(['version', 'texto']);
     }
 
+    public function test_reserva_queda_pendiente_aunque_el_espacio_no_requiera_aprobacion(): void
+    {
+        [$proyecto, $unidad, $propietario, $espacio] = $this->estructura();
+        $admin = $this->usuarioConRol('administrador', $proyecto);
+        $espacio->update(['requiere_aprobacion' => false]);
+        Sanctum::actingAs($propietario);
+        $headers = ['X-Proyecto-Id' => (string) $proyecto->getKey()];
+        $fecha = now()->addDays(3)->format('Y-m-d');
+
+        $this->postJson('/api/reservas', $this->payload($espacio, $unidad, $fecha), $headers)
+            ->assertCreated()
+            ->assertJsonPath('reserva.estado', 'pendiente');
+
+        $this->assertDatabaseHas('notificaciones', [
+            'usuario_id' => $admin->getKey(),
+            'proyecto_id' => $proyecto->getKey(),
+            'tipo' => 'reservas',
+            'titulo' => 'Nueva solicitud de reserva',
+        ]);
+    }
+
+    public function test_rechazo_limita_motivo_a_100_caracteres(): void
+    {
+        [$proyecto, $unidad, $propietario, $espacio] = $this->estructura();
+        $admin = $this->usuarioConRol('administrador', $proyecto);
+        $headers = ['X-Proyecto-Id' => (string) $proyecto->getKey()];
+        $fecha = now()->addDays(3)->format('Y-m-d');
+
+        Sanctum::actingAs($propietario);
+        $id = $this->postJson('/api/reservas', $this->payload($espacio, $unidad, $fecha), $headers)
+            ->assertCreated()
+            ->json('reserva.id');
+
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/reservas/{$id}/rechazar", [
+            'motivo' => str_repeat('a', 101),
+        ], $headers)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('motivo');
+
+        $this->postJson("/api/reservas/{$id}/rechazar", [
+            'motivo' => str_repeat('b', 100),
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('reserva.estado', 'rechazada');
+    }
+
     /**
      * @return array{0: Proyecto, 1: UnidadPrincipal, 2: User, 3: InstalacionExtra}
      */

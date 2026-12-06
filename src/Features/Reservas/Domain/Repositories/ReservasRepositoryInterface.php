@@ -33,6 +33,20 @@ interface ReservasRepositoryInterface
 
     public function obtener(string $id, string $proyectoId): Reserva;
 
+    /**
+     * Reasigna las reservas activas futuras de un usuario desde una unidad
+     * de origen a una unidad de destino.
+     *
+     * @return string[] IDs de reservas reasignadas
+     */
+    public function reasignarUnidadDeReservasFuturas(
+        string $proyectoId,
+        string $usuarioId,
+        string $unidadOrigenId,
+        string $unidadDestinoId,
+        string $fechaCorte,
+    ): array;
+
     /** @param array<string, mixed> $datos */
     public function crear(array $datos): Reserva;
 

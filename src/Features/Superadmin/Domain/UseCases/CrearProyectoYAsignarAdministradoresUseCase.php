@@ -2,6 +2,7 @@
 
 namespace Features\Superadmin\Domain\UseCases;
 
+use Features\Acceso\Domain\Services\PoliticaSeparacionRoles;
 use Features\Dashboard\Domain\Entities\ModuloSistema;
 use Features\Infraestructura\Domain\Entities\TipoUnidadAccesoria;
 use Features\Infraestructura\Domain\UseCases\GeneradorIdentificadoresAccesorias;
@@ -20,6 +21,7 @@ final class CrearProyectoYAsignarAdministradoresUseCase
         private readonly NormalizadorEstructuraProyecto $normalizadorEstructura,
         private readonly NormalizadorInstalacionesProyecto $normalizadorInstalaciones,
         private readonly GeneradorIdentificadoresAccesorias $generadorAccesorias,
+        private readonly PoliticaSeparacionRoles $politicaSeparacion,
     ) {}
 
     /**
@@ -80,6 +82,8 @@ final class CrearProyectoYAsignarAdministradoresUseCase
             throw new InvalidArgumentException('Debes asignar al menos un administrador.');
         }
 
+        $this->validarAdministradores($administradoresIds);
+
         $agrupacionesNormalizadas = $this->normalizadorEstructura->normalizar($tipo, $agrupaciones);
 
         if ($agrupacionesNormalizadas === []) {
@@ -128,5 +132,17 @@ final class CrearProyectoYAsignarAdministradoresUseCase
             array_values(array_unique($administradoresIds)),
             $accesorias,
         );
+    }
+
+    /** @param string[] $administradoresIds */
+    private function validarAdministradores(array $administradoresIds): void
+    {
+        foreach ($administradoresIds as $administradorId) {
+            if (! $this->politicaSeparacion->puedeSerAdministrador((string) $administradorId)) {
+                throw new InvalidArgumentException(
+                    'Uno o más administradores no son válidos para la separación de roles.',
+                );
+            }
+        }
     }
 }

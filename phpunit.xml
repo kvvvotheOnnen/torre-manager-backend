@@ -26,6 +26,9 @@
         <env name="DB_CONNECTION" value="sqlite" force="true"/>
         <env name="DB_DATABASE" value=":memory:" force="true"/>
         <env name="DB_URL" value="" force="true"/>
+        <env name="ARCHIVOS_DRIVER" value="local" force="true"/>
+        <env name="ARCHIVOS_DISCO" value="public" force="true"/>
+        <env name="ARCHIVOS_DOCUMENTOS_DISCO" value="local" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

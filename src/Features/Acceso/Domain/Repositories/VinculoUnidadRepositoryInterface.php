@@ -3,6 +3,7 @@
 namespace Features\Acceso\Domain\Repositories;
 
 use Features\Acceso\Domain\Entities\TipoVinculo;
+use Features\Acceso\Domain\Entities\UnidadConOcupantesActivos;
 use Features\Acceso\Domain\Entities\UnidadContexto;
 use Features\Acceso\Domain\Entities\VinculoUnidad;
 
@@ -48,6 +49,12 @@ interface VinculoUnidadRepositoryInterface
 
     public function esOcupanteActual(string $unidadPrincipalId, string $usuarioId): bool;
 
+    /** Indica si el usuario tiene algún vínculo actual con una unidad. */
+    public function tieneVinculosActivos(string $usuarioId): bool;
+
+    /** Indica si el usuario es el ocupante legado de alguna unidad. */
+    public function tieneResidenteLegacy(string $usuarioId): bool;
+
     /** Contexto de una unidad con su proyecto y ocupantes actuales. */
     public function contextoUnidad(string $unidadPrincipalId): ?UnidadContexto;
 
@@ -60,4 +67,47 @@ interface VinculoUnidadRepositoryInterface
      * @return UnidadContexto[]
      */
     public function contextosDeUnidades(?array $proyectoIds = null): array;
+
+    /**
+     * Vínculos de ocupación activos de todas las unidades del proyecto.
+     *
+     * @return VinculoUnidad[]
+     */
+    public function listarOcupacionesActivasPorProyecto(
+        string $proyectoId,
+        ?string $busqueda = null,
+    ): array;
+
+    /**
+     * Unidades del proyecto con sus ocupantes activos.
+     *
+     * @return UnidadConOcupantesActivos[]
+     */
+    public function unidadesConOcupantesActivos(
+        string $proyectoId,
+        ?string $busqueda = null,
+    ): array;
+
+    public function tieneOcupacionActiva(string $unidadPrincipalId): bool;
+
+    /**
+     * Bloquea la fila de la unidad dentro de la transacción actual.
+     */
+    public function bloquearUnidad(string $unidadPrincipalId, string $proyectoId): bool;
+
+    /**
+     * Cierra todos los vínculos de ocupación activos de una unidad.
+     *
+     * @return VinculoUnidad[] vínculos que fueron cerrados
+     */
+    public function cerrarOcupacionesActivasDeUnidad(
+        string $unidadPrincipalId,
+        string $fechaFin,
+    ): array;
+
+    /**
+     * Recalcula el ocupante legacy de la unidad a partir de sus vínculos
+     * de ocupación activos.
+     */
+    public function resincronizarOcupanteLegacy(string $unidadPrincipalId): void;
 }

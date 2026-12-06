@@ -2,6 +2,7 @@
 
 namespace Features\Superadmin\Domain\UseCases;
 
+use Features\Acceso\Domain\Services\PoliticaSeparacionRoles;
 use Features\Dashboard\Domain\Entities\ModuloGeneral;
 use Features\Dashboard\Domain\Entities\ModuloSistema;
 use Features\Superadmin\Domain\Entities\ProyectoDetalle;
@@ -13,6 +14,7 @@ final class ActualizarProyectoUseCase
 {
     public function __construct(
         private readonly SuperadminRepositoryInterface $repository,
+        private readonly PoliticaSeparacionRoles $politicaSeparacion,
     ) {}
 
     /**
@@ -73,6 +75,14 @@ final class ActualizarProyectoUseCase
 
         if ($administradoresIds === []) {
             throw new InvalidArgumentException('Debes asignar al menos un administrador.');
+        }
+
+        foreach ($administradoresIds as $administradorId) {
+            if (! $this->politicaSeparacion->puedeSerAdministrador((string) $administradorId)) {
+                throw new InvalidArgumentException(
+                    'Uno o más administradores no son válidos para la separación de roles.',
+                );
+            }
         }
 
         $instalacionesNormalizadas = [];

@@ -15,7 +15,7 @@ final class RechazarReservaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'motivo' => ['required', 'string', 'max:200'],
+            'motivo' => ['required', 'string', 'max:100'],
         ];
     }
 }

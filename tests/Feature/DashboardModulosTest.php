@@ -31,8 +31,9 @@ class DashboardModulosTest extends TestCase
 
         $modulos = collect($response->json('modulos'));
 
-        $this->assertCount(13, $modulos);
+        $this->assertCount(12, $modulos);
         $this->assertNull($modulos->firstWhere('id', 'infraestructura'));
+        $this->assertNull($modulos->firstWhere('id', 'personas_externas_oficios'));
 
         foreach ([
             'paqueteria',
@@ -43,7 +44,6 @@ class DashboardModulosTest extends TestCase
             'cambio_unidad_residente',
             'solicitudes_residente',
             'registro_empleados',
-            'personas_externas_oficios',
             'alertas_noticias',
             'asistente_ia_admin',
             'servicios_recomendados',
@@ -72,7 +72,7 @@ class DashboardModulosTest extends TestCase
             $response->assertOk();
             $modulos = collect($response->json('modulos'));
 
-            $this->assertCount(13, $modulos);
+            $this->assertCount(12, $modulos);
             $this->assertNull($modulos->firstWhere('id', 'infraestructura'));
 
             foreach ([
@@ -104,7 +104,7 @@ class DashboardModulosTest extends TestCase
 
         $modulos = collect($response->json('modulos'));
 
-        $this->assertCount(13, $modulos);
+        $this->assertCount(12, $modulos);
         $infraestructura = $modulos->firstWhere('id', 'infraestructura');
         $this->assertTrue($infraestructura['habilitado']);
         $this->assertSame('proyecto', $infraestructura['tipo']);

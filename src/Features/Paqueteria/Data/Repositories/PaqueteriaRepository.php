@@ -114,6 +114,35 @@ final class PaqueteriaRepository implements PaqueteriaRepositoryInterface
         return PaqueteDto::fromModel($paquete->fresh())->toEntity();
     }
 
+    public function reasignarUnidadDePaquetesPendientes(
+        string $proyectoId,
+        string $usuarioId,
+        string $unidadOrigenId,
+        string $unidadDestinoId,
+    ): array {
+        $ids = Paquete::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('residente_id', $usuarioId)
+            ->where('unidad_principal_id', $unidadOrigenId)
+            ->where('estado', 'pendiente')
+            ->pluck('id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        Paquete::query()
+            ->whereIn('id', $ids)
+            ->update([
+                'unidad_principal_id' => $unidadDestinoId,
+                'updated_at' => now(),
+            ]);
+
+        return $ids;
+    }
+
     public function actualizar(string $paqueteId, array $datos): PaqueteEntity
     {
         $paquete = Paquete::query()->find($paqueteId);

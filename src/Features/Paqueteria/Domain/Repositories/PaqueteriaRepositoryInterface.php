@@ -21,6 +21,19 @@ interface PaqueteriaRepositoryInterface
     public function marcarRetirado(string $paqueteId, string $retiradoPorNombre): Paquete;
 
     /**
+     * Reasigna los paquetes pendientes del residente desde una unidad de
+     * origen a una unidad de destino.
+     *
+     * @return string[] IDs de paquetes reasignados
+     */
+    public function reasignarUnidadDePaquetesPendientes(
+        string $proyectoId,
+        string $usuarioId,
+        string $unidadOrigenId,
+        string $unidadDestinoId,
+    ): array;
+
+    /**
      * @param  array<string, mixed>  $datos
      *
      * @throws PaqueteNoEncontradoException

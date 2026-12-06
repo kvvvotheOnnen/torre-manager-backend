@@ -2,6 +2,7 @@
 
 namespace Features\Superadmin\Domain\UseCases;
 
+use Features\Acceso\Domain\Services\PoliticaSeparacionRoles;
 use Features\Dashboard\Domain\Entities\ModuloGeneral;
 use Features\Dashboard\Domain\Entities\ModuloSistema;
 use Features\Superadmin\Domain\Entities\ProyectoDetalle;
@@ -22,6 +23,7 @@ final class GuardarPasoProyectoUseCase
         private readonly SuperadminRepositoryInterface $repository,
         private readonly NormalizadorEstructuraProyecto $normalizadorEstructura,
         private readonly NormalizadorInstalacionesProyecto $normalizadorInstalaciones,
+        private readonly PoliticaSeparacionRoles $politicaSeparacion,
     ) {}
 
     /**
@@ -114,6 +116,16 @@ final class GuardarPasoProyectoUseCase
                 }
 
                 $modulosValidos[] = $enum;
+            }
+        }
+
+        if ($administradoresIds !== null) {
+            foreach ($administradoresIds as $administradorId) {
+                if (! $this->politicaSeparacion->puedeSerAdministrador((string) $administradorId)) {
+                    throw new InvalidArgumentException(
+                        'Uno o más administradores no son válidos para la separación de roles.',
+                    );
+                }
             }
         }
 

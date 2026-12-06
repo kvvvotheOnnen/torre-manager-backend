@@ -2,14 +2,18 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\Api\AsistenteAdminController;
 use Features\Acceso\Data\Listeners\NotificarVinculoAsignado;
 use Features\Acceso\Data\Listeners\NotificarVinculoCerrado;
+use Features\Acceso\Data\Repositories\HistorialCambioUnidadRepository;
 use Features\Acceso\Data\Repositories\MembresiaProyectoRepository;
 use Features\Acceso\Data\Repositories\VinculoUnidadRepository;
 use Features\Acceso\Domain\Events\VinculoAsignado;
 use Features\Acceso\Domain\Events\VinculoCerrado;
+use Features\Acceso\Domain\Repositories\HistorialCambioUnidadRepositoryInterface;
 use Features\Acceso\Domain\Repositories\MembresiaProyectoRepositoryInterface;
 use Features\Acceso\Domain\Repositories\VinculoUnidadRepositoryInterface;
+use Features\Archivos\Data\AlmacenEnDisco;
 use Features\Archivos\Data\FabricaAlmacenes;
 use Features\Archivos\Domain\Contracts\AlmacenArchivos;
 use Features\Asistente\Data\Repositories\DocumentoRepository;
@@ -24,6 +28,8 @@ use Features\Comunicados\Data\Listeners\NotificarComunicadoPublicado;
 use Features\Comunicados\Data\Repositories\ComunicadosRepository;
 use Features\Comunicados\Domain\Events\ComunicadoPublicado;
 use Features\Comunicados\Domain\Repositories\ComunicadosRepositoryInterface;
+use Features\Conserjes\Data\Repositories\ConserjeRepository;
+use Features\Conserjes\Domain\Repositories\ConserjeRepositoryInterface;
 use Features\ControlAcceso\Data\Repositories\ControlAccesoRepository;
 use Features\ControlAcceso\Domain\Repositories\ControlAccesoRepositoryInterface;
 use Features\Correo\Data\Repositories\CorreoResendRepository;
@@ -104,6 +110,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SolicitudResidenteRepositoryInterface::class, SolicitudResidenteRepository::class);
         $this->app->bind(RegistroResidenteRepositoryInterface::class, RegistroResidenteRepository::class);
         $this->app->bind(VinculoUnidadRepositoryInterface::class, VinculoUnidadRepository::class);
+        $this->app->bind(HistorialCambioUnidadRepositoryInterface::class, HistorialCambioUnidadRepository::class);
         $this->app->bind(DocumentoRepositoryInterface::class, DocumentoRepository::class);
         $this->app->bind(ExtractorPdfInterface::class, PdfTextExtractor::class);
         $this->app->bind(ModeloIARepositoryInterface::class, OllamaRepository::class);
@@ -117,6 +124,21 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(GastosComunesRepositoryInterface::class, GastosComunesRepository::class);
         $this->app->bind(PasarelaWebpay::class, TransbankWebpay::class);
         $this->app->bind(AlmacenArchivos::class, fn (): AlmacenArchivos => (new FabricaAlmacenes)->crear());
+
+        // El asistente extrae texto desde una ruta física: sus PDFs se quedan
+        // en un disco local aunque las imágenes se guarden en S3.
+        $almacenDocumentos = fn (): AlmacenArchivos => new AlmacenEnDisco(
+            (string) config('archivos.documentos_disco', 'public'),
+        );
+
+        $this->app->when(AsistenteAdminController::class)
+            ->needs(AlmacenArchivos::class)
+            ->give($almacenDocumentos);
+
+        $this->app->when(DocumentoRepository::class)
+            ->needs(AlmacenArchivos::class)
+            ->give($almacenDocumentos);
+
         $this->app->bind(InfraestructuraRepositoryInterface::class, InfraestructuraRepository::class);
         $this->app->bind(PaqueteriaRepositoryInterface::class, PaqueteriaRepository::class);
         $this->app->bind(ServiciosRepositoryInterface::class, ServiciosRepository::class);
@@ -124,6 +146,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(NotificacionesRepositoryInterface::class, NotificacionesRepository::class);
         $this->app->bind(ReservasRepositoryInterface::class, ReservasRepository::class);
         $this->app->bind(ComunicadosRepositoryInterface::class, ComunicadosRepository::class);
+        $this->app->bind(ConserjeRepositoryInterface::class, ConserjeRepository::class);
         $this->app->bind(ControlAccesoRepositoryInterface::class, ControlAccesoRepository::class);
         $this->app->bind(ResidenteRepositoryInterface::class, ResidenteRepository::class);
         $this->app->bind(SuperadminRepositoryInterface::class, SuperadminRepository::class);

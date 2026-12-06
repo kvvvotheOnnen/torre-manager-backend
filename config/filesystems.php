@@ -56,7 +56,11 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            // Con Object Ownership "Bucket owner enforced" S3 rechaza ACLs
+            // distintas de bucket-owner-full-control. CloudFront + OAC no
+            // necesita ACLs públicas.
+            'options' => ['ACL' => 'bucket-owner-full-control'],
+            'throw' => true,
             'report' => false,
         ],
 

@@ -29,7 +29,7 @@ final class CerrarVinculoUnidadUseCase
             );
 
             if ($actual->esActual() && $actual->tipo()->esOcupacion()) {
-                $this->vinculos->sincronizarOcupanteLegacy($actual->unidadPrincipalId(), null);
+                $this->vinculos->resincronizarOcupanteLegacy($actual->unidadPrincipalId());
             }
 
             return $vinculo;

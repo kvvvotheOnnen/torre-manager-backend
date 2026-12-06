@@ -5,6 +5,7 @@ namespace Features\Archivos\Data;
 use Features\Archivos\Domain\Contracts\AlmacenArchivos;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Implementación sobre un disco de Laravel (local, público o S3).
@@ -20,7 +21,9 @@ final class AlmacenEnDisco implements AlmacenArchivos
     {
         $ruta = $this->construirRuta($carpeta, $nombreOriginal);
 
-        Storage::disk($this->disco)->put($ruta, $contenido);
+        if (! Storage::disk($this->disco)->put($ruta, $contenido)) {
+            throw new RuntimeException("No se pudo guardar el archivo en el disco [{$this->disco}].");
+        }
 
         return $ruta;
     }

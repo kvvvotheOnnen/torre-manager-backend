@@ -3,7 +3,9 @@
 use App\Http\Controllers\Api\AsistenteAdminController;
 use App\Http\Controllers\Api\AsistenteResidenteController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CambioUnidadResidenteController;
 use App\Http\Controllers\Api\ComunicadosController;
+use App\Http\Controllers\Api\ConserjesController;
 use App\Http\Controllers\Api\ControlAccesoController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FuncionesDashboardController;
@@ -102,10 +104,27 @@ Route::middleware(['auth:sanctum', 'puede:paqueteria.ver'])->group(function (): 
     Route::get('paqueteria', [PaqueteriaController::class, 'index']);
 });
 
-Route::middleware(['auth:sanctum', 'role.proyecto:administrador,superadmin'])->prefix('admin')->group(function (): void {
+Route::middleware(['auth:sanctum', 'role.proyecto:administrador,superadmin', 'puede:residentes.cambiar_unidad'])->prefix('admin')->group(function (): void {
     Route::get('unidades/{unidad}/vinculos', [VinculoUnidadController::class, 'index'])->whereNumber('unidad');
     Route::post('unidades/{unidad}/vinculos', [VinculoUnidadController::class, 'store'])->whereNumber('unidad');
     Route::delete('vinculos/{vinculo}', [VinculoUnidadController::class, 'destroy'])->whereNumber('vinculo');
+});
+
+Route::middleware(['auth:sanctum', 'puede_alguna:residentes.cambiar_unidad,residentes.liberar_unidad'])->prefix('admin/cambio-unidad')->group(function (): void {
+    Route::get('ocupantes', [CambioUnidadResidenteController::class, 'ocupantes']);
+    Route::get('unidades', [CambioUnidadResidenteController::class, 'unidades']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:residentes.cambiar_unidad'])->prefix('admin/cambio-unidad')->group(function (): void {
+    Route::post('vinculos/{vinculo}/mover', [CambioUnidadResidenteController::class, 'mover'])->whereNumber('vinculo');
+});
+
+Route::middleware(['auth:sanctum', 'puede:residentes.liberar_unidad'])->prefix('admin/cambio-unidad')->group(function (): void {
+    Route::post('unidades/{unidad}/liberar', [CambioUnidadResidenteController::class, 'liberar'])->whereNumber('unidad');
+});
+
+Route::middleware(['auth:sanctum', 'puede:residentes.ver_historial_unidad'])->prefix('admin/cambio-unidad')->group(function (): void {
+    Route::get('historial', [CambioUnidadResidenteController::class, 'historial']);
 });
 
 Route::middleware(['auth:sanctum', 'role.proyecto:administrador,conserje,superadmin', 'modulo:solicitudes_residente'])->prefix('admin')->group(function (): void {
@@ -114,6 +133,16 @@ Route::middleware(['auth:sanctum', 'role.proyecto:administrador,conserje,superad
     Route::get('solicitudes-residentes/{id}', [SolicitudResidenteController::class, 'show'])->whereNumber('id');
     Route::post('solicitudes-residentes/{id}/aprobar', [SolicitudResidenteController::class, 'aprobar'])->whereNumber('id');
     Route::post('solicitudes-residentes/{id}/rechazar', [SolicitudResidenteController::class, 'rechazar'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:conserjes.ver'])->prefix('admin/conserjes')->group(function (): void {
+    Route::get('/', [ConserjesController::class, 'index']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:conserjes.gestionar'])->prefix('admin/conserjes')->group(function (): void {
+    Route::post('/', [ConserjesController::class, 'store']);
+    Route::post('vincular', [ConserjesController::class, 'vincular']);
+    Route::patch('{usuario}/estado', [ConserjesController::class, 'cambiarEstado'])->whereNumber('usuario');
 });
 
 Route::middleware(['auth:sanctum', 'puede:paqueteria.gestionar'])->group(function (): void {

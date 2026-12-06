@@ -72,9 +72,7 @@ final class CrearReservaUseCase
             throw ReservaNoDisponibleException::porqueElDiaEstaOcupado();
         }
 
-        $estado = $espacio->requiereAprobacion()
-            ? EstadoReserva::Pendiente
-            : EstadoReserva::Aprobada;
+        $estado = EstadoReserva::Pendiente;
 
         $reserva = $this->reservas->crear([
             'proyecto_id' => $proyectoId,
@@ -88,21 +86,18 @@ final class CrearReservaUseCase
             'acepta_terminos' => true,
             'terminos_version' => TerminosReserva::VERSION,
             'estado' => $estado->value,
-            'decidido_en' => $estado === EstadoReserva::Aprobada ? now() : null,
         ]);
 
-        if ($estado === EstadoReserva::Pendiente) {
-            Event::dispatch(new ReservaSolicitada(
-                reservaId: $reserva->id(),
-                proyectoId: $reserva->proyectoId(),
-                espacioNombre: $reserva->espacioNombre(),
-                usuarioId: $reserva->usuarioId(),
-                solicitanteNombre: $reserva->solicitanteNombre(),
-                unidadIdentificador: $reserva->unidadIdentificador(),
-                fecha: $reserva->fecha(),
-                motivo: $reserva->motivo(),
-            ));
-        }
+        Event::dispatch(new ReservaSolicitada(
+            reservaId: $reserva->id(),
+            proyectoId: $reserva->proyectoId(),
+            espacioNombre: $reserva->espacioNombre(),
+            usuarioId: $reserva->usuarioId(),
+            solicitanteNombre: $reserva->solicitanteNombre(),
+            unidadIdentificador: $reserva->unidadIdentificador(),
+            fecha: $reserva->fecha(),
+            motivo: $reserva->motivo(),
+        ));
 
         return $reserva;
     }
