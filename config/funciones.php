@@ -133,6 +133,17 @@ return [
             'requiere_modulo' => 'registro_conserjes',
         ],
         [
+            'id' => 'registro_empleados',
+            'titulo' => 'Registro de otros empleados',
+            'descripcion' => 'Registra al personal de aseo, jardinería y otros empleados del recinto.',
+            'icono' => 'cleaning',
+            'capacidades' => ['empleados.ver'],
+            'acciones' => ['gestionar' => 'empleados.gestionar'],
+            'ambito' => 'proyecto',
+            'ruta' => '/admin/modulos/registro_empleados',
+            'requiere_modulo' => 'registro_empleados',
+        ],
+        [
             'id' => 'alertas_noticias',
             'titulo' => 'Alertas y noticias',
             'descripcion' => 'Comunicados y avisos para la comunidad.',

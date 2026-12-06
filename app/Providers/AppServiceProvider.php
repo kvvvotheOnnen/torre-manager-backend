@@ -44,6 +44,8 @@ use Features\Dashboard\Domain\Contracts\ResolutorAmbito;
 use Features\Dashboard\Domain\Contracts\VerificadorModulo;
 use Features\Dashboard\Domain\Repositories\CatalogoFuncionesRepositoryInterface;
 use Features\Dashboard\Domain\Repositories\DashboardRepositoryInterface;
+use Features\Empleados\Data\Repositories\EmpleadosRepository;
+use Features\Empleados\Domain\Repositories\EmpleadosRepositoryInterface;
 use Features\GastosComunes\Data\Listeners\NotificarBoletaGastoComun;
 use Features\GastosComunes\Data\Repositories\GastosComunesRepository;
 use Features\GastosComunes\Data\Services\TransbankWebpay;
@@ -117,6 +119,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AuthRepositoryInterface::class, AuthRepository::class);
         $this->app->bind(CorreoRepositoryInterface::class, CorreoResendRepository::class);
         $this->app->bind(DashboardRepositoryInterface::class, DashboardRepository::class);
+        $this->app->bind(EmpleadosRepositoryInterface::class, EmpleadosRepository::class);
         $this->app->bind(CatalogoFuncionesRepositoryInterface::class, CatalogoFuncionesEnConfig::class);
         $this->app->bind(AutorizadorCapacidades::class, AutorizadorCapacidadesPorRol::class);
         $this->app->bind(ResolutorAmbito::class, ResolutorAmbitoUnidad::class);
