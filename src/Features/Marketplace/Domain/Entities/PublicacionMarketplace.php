@@ -23,6 +23,7 @@ final class PublicacionMarketplace
         private readonly ?string $motivoRechazo,
         private readonly ?string $rechazadoEn,
         private readonly ?string $creadoEn,
+        private readonly ?string $actualizadoEn = null,
     ) {}
 
     public function id(): string
@@ -113,6 +114,16 @@ final class PublicacionMarketplace
     public function creadoEn(): ?string
     {
         return $this->creadoEn;
+    }
+
+    public function actualizadoEn(): ?string
+    {
+        return $this->actualizadoEn;
+    }
+
+    public function fechaOperacion(): ?string
+    {
+        return $this->vendidoEn ?? $this->eliminadoEn ?? $this->actualizadoEn;
     }
 
     public function esPropiaDe(string $usuarioId): bool

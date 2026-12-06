@@ -494,6 +494,186 @@ final class MarketplaceTest extends TestCase
         Storage::disk('public')->assertExists($ruta);
     }
 
+    public function test_el_administrador_lista_las_operaciones_de_otros_y_propias(): void
+    {
+        $proyecto = Proyecto::factory()->create();
+        $otroProyecto = Proyecto::factory()->create();
+        $residente = $this->usuarioConRol('residente', $proyecto);
+        $admin = $this->usuarioConRol('administrador', $proyecto);
+        $base = now()->startOfMinute();
+
+        $this->travelTo($base->copy()->subMinutes(6));
+        $vendidaAjena = $this->crearPublicacion($proyecto, $residente, [
+            'titulo' => 'Vendida ajena',
+            'estado' => EstadoPublicacion::Vendida->value,
+            'vendido_en' => now(),
+        ]);
+
+        $this->travelTo($base->copy()->subMinutes(5));
+        $retiradaAjena = $this->crearPublicacion($proyecto, $residente, [
+            'titulo' => 'Retirada ajena',
+            'estado' => EstadoPublicacion::Retirada->value,
+        ]);
+
+        $this->travelTo($base->copy()->subMinutes(4));
+        $eliminadaAjena = $this->crearPublicacion($proyecto, $residente, [
+            'titulo' => 'Eliminada ajena',
+            'estado' => EstadoPublicacion::Eliminada->value,
+            'motivo_eliminacion' => 'Publicación duplicada en el catálogo.',
+            'eliminado_por_rol' => 'conserje',
+            'eliminado_en' => now(),
+        ]);
+
+        $this->travelTo($base->copy()->subMinutes(3));
+        $vendidaPropia = $this->crearPublicacion($proyecto, $admin, [
+            'titulo' => 'Vendida propia',
+            'estado' => EstadoPublicacion::Vendida->value,
+            'vendido_en' => now(),
+        ]);
+
+        $this->travelTo($base->copy()->subMinutes(2));
+        $retiradaPropia = $this->crearPublicacion($proyecto, $admin, [
+            'titulo' => 'Retirada propia',
+            'estado' => EstadoPublicacion::Retirada->value,
+        ]);
+
+        $this->travelTo($base->copy()->subMinute());
+        $eliminadaPropia = $this->crearPublicacion($proyecto, $admin, [
+            'titulo' => 'Eliminada propia',
+            'estado' => EstadoPublicacion::Eliminada->value,
+            'motivo_eliminacion' => 'El artículo no cumple las normas de la comunidad.',
+            'eliminado_por_rol' => 'administrador',
+            'eliminado_en' => now(),
+        ]);
+
+        $this->crearPublicacion($proyecto, $residente, ['titulo' => 'Disponible']);
+        $this->crearPublicacion($proyecto, $residente, [
+            'titulo' => 'Pendiente',
+            'estado' => EstadoPublicacion::Pendiente->value,
+        ]);
+        $this->crearPublicacion($proyecto, $residente, [
+            'titulo' => 'Rechazada',
+            'estado' => EstadoPublicacion::Rechazada->value,
+            'motivo_rechazo' => 'La publicación no corresponde al marketplace.',
+            'rechazado_en' => now(),
+        ]);
+        $this->crearPublicacion($otroProyecto, $residente, [
+            'titulo' => 'Vendida de otro proyecto',
+            'estado' => EstadoPublicacion::Vendida->value,
+            'vendido_en' => now(),
+        ]);
+
+        $this->travelBack();
+
+        Sanctum::actingAs($admin);
+        $headers = ['X-Proyecto-Id' => (string) $proyecto->getKey()];
+
+        $response = $this->getJson('/api/marketplace/operaciones', $headers)
+            ->assertOk()
+            ->assertJsonCount(6, 'publicaciones')
+            ->assertJsonStructure([
+                'publicaciones' => [[
+                    'id',
+                    'titulo',
+                    'estado',
+                    'estado_etiqueta',
+                    'es_mia',
+                    'motivo_eliminacion',
+                    'fecha_operacion',
+                    'actualizado_en',
+                ]],
+            ])
+            ->assertJsonMissing(['titulo' => 'Disponible'])
+            ->assertJsonMissing(['titulo' => 'Pendiente'])
+            ->assertJsonMissing(['titulo' => 'Rechazada'])
+            ->assertJsonMissing(['titulo' => 'Vendida de otro proyecto']);
+
+        $this->assertSame(
+            [
+                'Eliminada propia',
+                'Retirada propia',
+                'Vendida propia',
+                'Eliminada ajena',
+                'Retirada ajena',
+                'Vendida ajena',
+            ],
+            array_column($response->json('publicaciones'), 'titulo'),
+        );
+
+        $operaciones = collect($response->json('publicaciones'))->keyBy('titulo');
+
+        $this->assertSame('vendida', $operaciones['Vendida ajena']['estado']);
+        $this->assertSame('retirada', $operaciones['Retirada ajena']['estado']);
+        $this->assertSame('eliminada', $operaciones['Eliminada ajena']['estado']);
+        $this->assertSame('vendida', $operaciones['Vendida propia']['estado']);
+        $this->assertSame('retirada', $operaciones['Retirada propia']['estado']);
+        $this->assertSame('eliminada', $operaciones['Eliminada propia']['estado']);
+
+        $this->assertFalse($operaciones['Vendida ajena']['es_mia']);
+        $this->assertFalse($operaciones['Retirada ajena']['es_mia']);
+        $this->assertFalse($operaciones['Eliminada ajena']['es_mia']);
+        $this->assertTrue($operaciones['Vendida propia']['es_mia']);
+        $this->assertTrue($operaciones['Retirada propia']['es_mia']);
+        $this->assertTrue($operaciones['Eliminada propia']['es_mia']);
+
+        $this->assertSame(
+            $vendidaAjena->refresh()->vendido_en?->toIso8601String(),
+            $operaciones['Vendida ajena']['fecha_operacion'],
+        );
+        $this->assertSame(
+            $retiradaAjena->refresh()->updated_at?->toIso8601String(),
+            $operaciones['Retirada ajena']['fecha_operacion'],
+        );
+        $this->assertSame(
+            $eliminadaAjena->refresh()->eliminado_en?->toIso8601String(),
+            $operaciones['Eliminada ajena']['fecha_operacion'],
+        );
+        $this->assertSame(
+            $vendidaPropia->refresh()->vendido_en?->toIso8601String(),
+            $operaciones['Vendida propia']['fecha_operacion'],
+        );
+        $this->assertSame(
+            $retiradaPropia->refresh()->updated_at?->toIso8601String(),
+            $operaciones['Retirada propia']['fecha_operacion'],
+        );
+        $this->assertSame(
+            $eliminadaPropia->refresh()->eliminado_en?->toIso8601String(),
+            $operaciones['Eliminada propia']['fecha_operacion'],
+        );
+
+        foreach ($operaciones as $operacion) {
+            $this->assertNotNull($operacion['actualizado_en']);
+        }
+
+        $this->assertSame(
+            'Publicación duplicada en el catálogo.',
+            $operaciones['Eliminada ajena']['motivo_eliminacion'],
+        );
+        $this->assertSame(
+            'El artículo no cumple las normas de la comunidad.',
+            $operaciones['Eliminada propia']['motivo_eliminacion'],
+        );
+    }
+
+    public function test_el_residente_no_puede_ver_las_operaciones_del_marketplace(): void
+    {
+        $proyecto = Proyecto::factory()->create();
+        $residente = $this->usuarioConRol('residente', $proyecto);
+        $dueno = $this->usuarioConRol('residente', $proyecto);
+
+        $this->crearPublicacion($proyecto, $dueno, [
+            'titulo' => 'Vendida',
+            'estado' => EstadoPublicacion::Vendida->value,
+            'vendido_en' => now(),
+        ]);
+
+        Sanctum::actingAs($residente);
+
+        $this->getJson('/api/marketplace/operaciones', [
+            'X-Proyecto-Id' => (string) $proyecto->getKey(),
+        ])->assertForbidden();
+    }
+
     private function usuarioConRol(string $rol, Proyecto $proyecto): User
     {
         $usuario = User::factory()->create([
