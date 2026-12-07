@@ -7,6 +7,8 @@ use App\Http\Requests\LoginRequest;
 use Features\Auth\Domain\Exceptions\InvalidCredentialsException;
 use Features\Auth\Domain\UseCases\LoginUseCase;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -42,6 +44,19 @@ class AuthController extends Controller
                 'telefono_emergencia' => $usuario->telefonoEmergencia(),
                 'nombre_emergencia' => $usuario->nombreEmergencia(),
             ],
+        ], 200);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $token = $request->user()?->currentAccessToken();
+
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
+
+        return response()->json([
+            'message' => 'Sesión cerrada.',
         ], 200);
     }
 }

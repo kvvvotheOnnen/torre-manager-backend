@@ -20,3 +20,7 @@ Schedule::command('gastos:generar-boletas')
     ->dailyAt('08:00')
     ->timezone('America/Santiago')
     ->withoutOverlapping();
+
+Schedule::command('sanctum:prune-expired --hours=24')
+    ->dailyAt('03:30')
+    ->withoutOverlapping();
