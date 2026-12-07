@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\ServiciosController;
 use App\Http\Controllers\Api\SolicitudResidenteController;
 use App\Http\Controllers\Api\SuperadminController;
 use App\Http\Controllers\Api\VinculoUnidadController;
+use App\Http\Controllers\Api\VotacionesController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -207,6 +208,19 @@ Route::middleware(['auth:sanctum', 'puede:marketplace.aprobar'])->prefix('market
     Route::get('solicitudes', [MarketplaceController::class, 'solicitudes']);
     Route::post('publicaciones/{id}/aprobar', [MarketplaceController::class, 'aprobar'])->whereNumber('id');
     Route::post('publicaciones/{id}/rechazar', [MarketplaceController::class, 'rechazar'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:votaciones.ver'])->prefix('votaciones')->group(function (): void {
+    Route::get('/', [VotacionesController::class, 'index']);
+    Route::get('{id}', [VotacionesController::class, 'show'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:votaciones.votar'])->prefix('votaciones')->group(function (): void {
+    Route::post('{id}/voto', [VotacionesController::class, 'votar'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:votaciones.gestionar'])->group(function (): void {
+    Route::post('votaciones', [VotacionesController::class, 'store']);
 });
 
 Route::middleware(['auth:sanctum', 'puede_alguna:reservas.solicitar,reservas.gestionar'])->prefix('reservas')->group(function (): void {

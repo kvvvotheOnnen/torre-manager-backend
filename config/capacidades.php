@@ -48,6 +48,8 @@ return [
             'marketplace.gestionar',
             'marketplace.moderar',
             'marketplace.aprobar',
+            'votaciones.ver',
+            'votaciones.gestionar',
             'notificaciones.ver',
         ],
 
@@ -79,6 +81,8 @@ return [
             'marketplace.ver',
             'marketplace.publicar',
             'marketplace.favoritos',
+            'votaciones.ver',
+            'votaciones.votar',
             'notificaciones.ver',
         ],
 
@@ -95,6 +99,8 @@ return [
             'marketplace.ver',
             'marketplace.publicar',
             'marketplace.favoritos',
+            'votaciones.ver',
+            'votaciones.votar',
             'notificaciones.ver',
         ],
     ],

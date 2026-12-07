@@ -98,6 +98,8 @@ use Features\SolicitudesResidente\Domain\Repositories\RegistroResidenteRepositor
 use Features\SolicitudesResidente\Domain\Repositories\SolicitudResidenteRepositoryInterface;
 use Features\Superadmin\Data\Repositories\SuperadminRepository;
 use Features\Superadmin\Domain\Repositories\SuperadminRepositoryInterface;
+use Features\Votaciones\Data\Repositories\VotacionesRepository;
+use Features\Votaciones\Domain\Repositories\VotacionesRepositoryInterface;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -153,6 +155,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ControlAccesoRepositoryInterface::class, ControlAccesoRepository::class);
         $this->app->bind(ResidenteRepositoryInterface::class, ResidenteRepository::class);
         $this->app->bind(SuperadminRepositoryInterface::class, SuperadminRepository::class);
+        $this->app->bind(VotacionesRepositoryInterface::class, VotacionesRepository::class);
     }
 
     /**

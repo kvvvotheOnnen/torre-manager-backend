@@ -34,6 +34,11 @@ return [
             'marketplace.moderar',
             'marketplace.favoritos',
         ],
+        'votaciones' => [
+            'votaciones.ver',
+            'votaciones.votar',
+            'votaciones.gestionar',
+        ],
         'solicitudes_residente' => [
             'residentes.gestionar',
         ],

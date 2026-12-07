@@ -192,5 +192,16 @@ return [
             'ruta' => '/marketplace',
             'requiere_modulo' => 'marketplace',
         ],
+        [
+            'id' => 'votaciones',
+            'titulo' => 'Votaciones',
+            'descripcion' => 'Participa en las votaciones del condominio y consulta sus resultados.',
+            'icono' => 'how_to_vote',
+            'capacidades' => ['votaciones.ver'],
+            'acciones' => ['gestionar' => 'votaciones.gestionar'],
+            'ambito' => 'proyecto',
+            'ruta' => '/votaciones',
+            'requiere_modulo' => 'votaciones',
+        ],
     ],
 ];
