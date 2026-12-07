@@ -26,6 +26,7 @@ final class PaqueteDto
         public readonly string $estado,
         public readonly ?string $fechaRetiro,
         public readonly ?string $retiradoPorNombre,
+        public readonly ?string $residenteNombre = null,
     ) {}
 
     public static function fromModel(PaqueteModel $model): self
@@ -43,6 +44,7 @@ final class PaqueteDto
             estado: (string) $model->estado,
             fechaRetiro: $model->fecha_retiro?->toDateTimeString(),
             retiradoPorNombre: $model->retirado_por_nombre,
+            residenteNombre: $model->residente?->nombre,
         );
     }
 
@@ -61,6 +63,7 @@ final class PaqueteDto
             estado: $this->estado,
             fechaRetiro: $this->fechaRetiro,
             retiradoPorNombre: $this->retiradoPorNombre,
+            residenteNombre: $this->residenteNombre,
         );
     }
 }

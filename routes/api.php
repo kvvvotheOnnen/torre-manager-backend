@@ -222,6 +222,7 @@ Route::middleware(['auth:sanctum', 'puede:control_acceso.mis_visitas'])->prefix(
 
 Route::middleware(['auth:sanctum', 'puede:control_acceso.bitacora'])->prefix('control-acceso')->group(function (): void {
     Route::get('visitas-esperadas', [ControlAccesoController::class, 'visitasEsperadas']);
+    Route::get('visitas-pasadas', [ControlAccesoController::class, 'visitasPasadas']);
     Route::get('unidades', [ControlAccesoController::class, 'unidades']);
     Route::get('bitacora', [ControlAccesoController::class, 'bitacora']);
     Route::get('estacionamientos', [ControlAccesoController::class, 'estacionamientos']);

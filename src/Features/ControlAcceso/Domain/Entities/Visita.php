@@ -136,4 +136,30 @@ final class Visita
     {
         return $this->estado->puedeCancelar();
     }
+
+    public function conEstado(EstadoVisita $estado): self
+    {
+        return new self(
+            id: $this->id,
+            proyectoId: $this->proyectoId,
+            unidadPrincipalId: $this->unidadPrincipalId,
+            unidadIdentificador: $this->unidadIdentificador,
+            usuarioId: $this->usuarioId,
+            usuarioNombre: $this->usuarioNombre,
+            creadoPor: $this->creadoPor,
+            origen: $this->origen,
+            nombreVisitante: $this->nombreVisitante,
+            documento: $this->documento,
+            telefono: $this->telefono,
+            cantidadPersonas: $this->cantidadPersonas,
+            fecha: $this->fecha,
+            horaDesde: $this->horaDesde,
+            horaHasta: $this->horaHasta,
+            requiereEstacionamiento: $this->requiereEstacionamiento,
+            patente: $this->patente,
+            notas: $this->notas,
+            estado: $estado,
+            creadoEn: $this->creadoEn,
+        );
+    }
 }

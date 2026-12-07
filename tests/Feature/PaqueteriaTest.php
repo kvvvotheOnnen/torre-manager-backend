@@ -428,4 +428,47 @@ class PaqueteriaTest extends TestCase
             'descripcion' => $paquete->descripcion,
         ]);
     }
+
+    public function test_listado_y_retiro_exponen_residente_nombre_para_operaciones(): void
+    {
+        $proyecto = Proyecto::factory()->create();
+        $agrupacion = Agrupacion::factory()->for($proyecto)->create();
+        $unidad = UnidadPrincipal::factory()->for($agrupacion)->create([
+            'identificador' => 'Depto 402',
+        ]);
+        $residente = User::factory()->create([
+            'nombre' => 'Camila Rojas',
+            'rol' => Rol::Residente->value,
+            'proyecto_id' => $proyecto->getKey(),
+        ]);
+        $conserje = User::factory()->create([
+            'rol' => Rol::Conserje->value,
+            'proyecto_id' => $proyecto->getKey(),
+        ]);
+        $paquete = Paquete::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'residente_id' => $residente->getKey(),
+            'descripcion' => 'Caja MercadoLibre',
+            'remitente' => 'Chilexpress',
+        ]);
+
+        Sanctum::actingAs($conserje);
+
+        $this->patchJson('/api/paqueteria/'.$paquete->getKey().'/retirar', [
+            'retirado_por_nombre' => 'Camila Rojas',
+        ], ['X-Proyecto-Id' => $proyecto->getKey()])
+            ->assertOk()
+            ->assertJsonPath('estado', 'retirado')
+            ->assertJsonPath('residente_nombre', 'Camila Rojas')
+            ->assertJsonPath('retirado_por_nombre', 'Camila Rojas');
+
+        $this->getJson('/api/paqueteria', [
+            'X-Proyecto-Id' => $proyecto->getKey(),
+        ])
+            ->assertOk()
+            ->assertJsonPath('paquetes.0.residente_nombre', 'Camila Rojas')
+            ->assertJsonPath('paquetes.0.retirado_por_nombre', 'Camila Rojas')
+            ->assertJsonPath('paquetes.0.unidad', 'Depto 402');
+    }
 }

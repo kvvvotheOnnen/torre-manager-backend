@@ -257,6 +257,94 @@ final class ControlAccesoTest extends TestCase
         ])->assertOk()->assertJsonCount(0, 'accesos');
     }
 
+    public function test_visitas_pasadas_lista_finalizadas_canceladas_y_expiradas_como_vencidas(): void
+    {
+        [$proyecto, $unidad, $propietario] = $this->estructura();
+        $conserje = $this->usuarioConRol('conserje', $proyecto);
+
+        $ayer = CarbonImmutable::now('America/Santiago')->subDay()->format('Y-m-d');
+        $manana = CarbonImmutable::now('America/Santiago')->addDay()->format('Y-m-d');
+
+        $finalizada = Visita::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $propietario->getKey(),
+            'creado_por' => $propietario->getKey(),
+            'nombre_visitante' => 'Rodrigo Muñoz',
+            'fecha' => $ayer,
+            'hora_desde' => '19:00',
+            'hora_hasta' => '23:30',
+            'estado' => EstadoVisita::Finalizada->value,
+        ]);
+
+        $expiradaAutorizada = Visita::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $propietario->getKey(),
+            'creado_por' => $propietario->getKey(),
+            'nombre_visitante' => 'Técnico VTR',
+            'fecha' => $ayer,
+            'hora_desde' => '10:00',
+            'hora_hasta' => '13:00',
+            'estado' => EstadoVisita::Autorizada->value,
+        ]);
+
+        $cancelada = Visita::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $propietario->getKey(),
+            'creado_por' => $propietario->getKey(),
+            'nombre_visitante' => 'Carolina Díaz',
+            'fecha' => $manana,
+            'hora_desde' => '16:00',
+            'hora_hasta' => '20:00',
+            'estado' => EstadoVisita::Cancelada->value,
+        ]);
+
+        // Visita futura autorizada (activa): NO debe aparecer en visitas pasadas.
+        Visita::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $propietario->getKey(),
+            'creado_por' => $propietario->getKey(),
+            'nombre_visitante' => 'Visita Futura Activa',
+            'fecha' => $manana,
+            'hora_desde' => '18:00',
+            'hora_hasta' => '21:00',
+            'estado' => EstadoVisita::Autorizada->value,
+        ]);
+
+        // Visita de otro proyecto: NO debe aparecer.
+        [$otroProyecto, $otraUnidad, $otroPropietario] = $this->estructura();
+        Visita::factory()->create([
+            'proyecto_id' => $otroProyecto->getKey(),
+            'unidad_principal_id' => $otraUnidad->getKey(),
+            'usuario_id' => $otroPropietario->getKey(),
+            'creado_por' => $otroPropietario->getKey(),
+            'nombre_visitante' => 'Visita Otro Proyecto',
+            'fecha' => $ayer,
+            'estado' => EstadoVisita::Finalizada->value,
+        ]);
+
+        Sanctum::actingAs($conserje);
+
+        $response = $this->getJson('/api/control-acceso/visitas-pasadas', [
+            'X-Proyecto-Id' => (string) $proyecto->getKey(),
+        ])->assertOk()->assertJsonCount(3, 'visitas');
+
+        $visitas = collect($response->json('visitas'))->keyBy('id');
+
+        $this->assertSame('finalizada', $visitas[(string) $finalizada->getKey()]['estado']);
+        $this->assertSame('vencida', $visitas[(string) $expiradaAutorizada->getKey()]['estado']);
+        $this->assertSame('Vencida', $visitas[(string) $expiradaAutorizada->getKey()]['estado_etiqueta']);
+        $this->assertSame('cancelada', $visitas[(string) $cancelada->getKey()]['estado']);
+
+        Sanctum::actingAs($propietario);
+        $this->getJson('/api/control-acceso/visitas-pasadas', [
+            'X-Proyecto-Id' => (string) $proyecto->getKey(),
+        ])->assertForbidden();
+    }
+
     /**
      * @return array{0: Proyecto, 1: UnidadPrincipal, 2: User}
      */

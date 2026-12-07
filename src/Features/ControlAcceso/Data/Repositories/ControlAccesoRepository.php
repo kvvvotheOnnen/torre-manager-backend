@@ -66,6 +66,30 @@ final class ControlAccesoRepository implements ControlAccesoRepositoryInterface
             ->all();
     }
 
+    public function listarVisitasPasadas(string $proyectoId, string $fechaHoy): array
+    {
+        return VisitaModel::query()
+            ->with(self::VISITA_RELACIONES)
+            ->where('proyecto_id', $proyectoId)
+            ->where(function (Builder $query) use ($fechaHoy): void {
+                $query->whereIn('estado', [
+                    EstadoVisita::Finalizada->value,
+                    EstadoVisita::Cancelada->value,
+                    EstadoVisita::Vencida->value,
+                ])->orWhere(function (Builder $sub) use ($fechaHoy): void {
+                    $sub->where('estado', EstadoVisita::Autorizada->value)
+                        ->whereDate('fecha', '<=', $fechaHoy);
+                });
+            })
+            ->orderByDesc('fecha')
+            ->orderByDesc('hora_desde')
+            ->orderByDesc('id')
+            ->limit(500)
+            ->get()
+            ->map(fn (VisitaModel $model): Visita => $this->aVisita($model))
+            ->all();
+    }
+
     public function obtenerVisita(string $id, string $proyectoId): ?Visita
     {
         $visita = VisitaModel::query()

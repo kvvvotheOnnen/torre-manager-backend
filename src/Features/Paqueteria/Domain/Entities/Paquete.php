@@ -17,6 +17,7 @@ final class Paquete
         private readonly string $estado,
         private readonly ?string $fechaRetiro,
         private readonly ?string $retiradoPorNombre,
+        private readonly ?string $residenteNombre = null,
     ) {}
 
     public function id(): string
@@ -77,6 +78,11 @@ final class Paquete
     public function retiradoPorNombre(): ?string
     {
         return $this->retiradoPorNombre;
+    }
+
+    public function residenteNombre(): ?string
+    {
+        return $this->residenteNombre;
     }
 
     public function estaPendiente(): bool

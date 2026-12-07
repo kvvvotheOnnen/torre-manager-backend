@@ -31,6 +31,7 @@ use Features\ControlAcceso\Domain\UseCases\ListarEstacionamientosUseCase;
 use Features\ControlAcceso\Domain\UseCases\ListarMisVisitasUseCase;
 use Features\ControlAcceso\Domain\UseCases\ListarUnidadesConOcupantesUseCase;
 use Features\ControlAcceso\Domain\UseCases\ListarVisitasEsperadasUseCase;
+use Features\ControlAcceso\Domain\UseCases\ListarVisitasPasadasUseCase;
 use Features\ControlAcceso\Domain\UseCases\ObtenerConfiguracionUseCase;
 use Features\ControlAcceso\Domain\UseCases\RegistrarAccesoUseCase;
 use Features\ControlAcceso\Domain\UseCases\RegistrarSalidaUseCase;
@@ -46,6 +47,7 @@ final class ControlAccesoController extends Controller
         private readonly CrearVisitaUseCase $crearVisita,
         private readonly CancelarVisitaUseCase $cancelarVisita,
         private readonly ListarVisitasEsperadasUseCase $visitasEsperadas,
+        private readonly ListarVisitasPasadasUseCase $visitasPasadas,
         private readonly ListarUnidadesConOcupantesUseCase $unidades,
         private readonly RegistrarAccesoUseCase $registrarAcceso,
         private readonly RegistrarSalidaUseCase $registrarSalida,
@@ -142,6 +144,22 @@ final class ControlAccesoController extends Controller
             'visitas' => array_map(
                 fn (Visita $visita): array => $this->serializarVisita($visita, false),
                 $this->visitasEsperadas->execute($proyectoId),
+            ),
+        ]);
+    }
+
+    public function visitasPasadas(Request $request): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+
+        if ($proyectoId === null) {
+            return $this->proyectoSinEncontrar();
+        }
+
+        return response()->json([
+            'visitas' => array_map(
+                fn (Visita $visita): array => $this->serializarVisita($visita, false),
+                $this->visitasPasadas->execute($proyectoId),
             ),
         ]);
     }
