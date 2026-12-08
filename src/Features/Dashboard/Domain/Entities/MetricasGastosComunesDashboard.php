@@ -4,6 +4,9 @@ namespace Features\Dashboard\Domain\Entities;
 
 final class MetricasGastosComunesDashboard
 {
+    /**
+     * @param  MetricasRecaudacionDashboard[]  $recaudacion
+     */
     public function __construct(
         private readonly ?string $periodo,
         private readonly ?string $periodoNombre,
@@ -13,6 +16,7 @@ final class MetricasGastosComunesDashboard
         private readonly int $montoRecaudado,
         private readonly int $montoEmitido,
         private readonly int $montoGastosOrdinarios,
+        private readonly array $recaudacion,
     ) {}
 
     public function periodo(): ?string
@@ -53,5 +57,11 @@ final class MetricasGastosComunesDashboard
     public function montoGastosOrdinarios(): int
     {
         return $this->montoGastosOrdinarios;
+    }
+
+    /** @return MetricasRecaudacionDashboard[] */
+    public function recaudacion(): array
+    {
+        return $this->recaudacion;
     }
 }

@@ -7,6 +7,7 @@ use Features\Auth\Domain\Entities\Rol;
 use Features\Dashboard\Domain\Entities\DeudaResidenteDashboard;
 use Features\Dashboard\Domain\Entities\MetricasGastosComunesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasOperativasDashboard;
+use Features\Dashboard\Domain\Entities\MetricasRecaudacionDashboard;
 use Features\Dashboard\Domain\Entities\MetricasUnidadesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasVotacionesDashboard;
 use Features\Dashboard\Domain\Entities\NoticiaResumenDashboard;
@@ -110,6 +111,16 @@ final class DashboardMetricasController extends Controller
             'monto_recaudado' => $metricas->montoRecaudado(),
             'monto_emitido' => $metricas->montoEmitido(),
             'monto_gastos_ordinarios' => $metricas->montoGastosOrdinarios(),
+            'recaudacion' => array_map(
+                static fn (MetricasRecaudacionDashboard $punto): array => [
+                    'periodo' => $punto->periodo(),
+                    'nombre' => $punto->nombre(),
+                    'monto_recaudado' => $punto->montoRecaudado(),
+                    'unidades_pagadas' => $punto->unidadesPagadas(),
+                    'total_unidades' => $punto->totalUnidades(),
+                ],
+                $metricas->recaudacion(),
+            ),
         ];
     }
 

@@ -7,6 +7,7 @@ use Features\Dashboard\Domain\Contracts\AutorizadorCapacidades;
 use Features\Dashboard\Domain\Contracts\VerificadorModulo;
 use Features\Dashboard\Domain\Entities\MetricasGastosComunesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasOperativasDashboard;
+use Features\Dashboard\Domain\Entities\MetricasRecaudacionDashboard;
 use Features\Dashboard\Domain\Entities\MetricasUnidadesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasVotacionesDashboard;
 use Features\Dashboard\Domain\Repositories\DashboardRepositoryInterface;
@@ -47,6 +48,16 @@ final class ObtenerMetricasOperativasDashboardUseCase
                 montoRecaudado: $metricas->montoRecaudado(),
                 montoEmitido: $metricas->montoEmitido(),
                 montoGastosOrdinarios: $metricas->montoGastosOrdinarios(),
+                recaudacion: array_map(
+                    static fn ($punto): MetricasRecaudacionDashboard => new MetricasRecaudacionDashboard(
+                        periodo: $punto->periodo(),
+                        nombre: $punto->nombre(),
+                        montoRecaudado: $punto->montoRecaudado(),
+                        unidadesPagadas: $punto->unidadesPagadas(),
+                        totalUnidades: $punto->totalUnidades(),
+                    ),
+                    $metricas->recaudacion(),
+                ),
             );
         }
 
