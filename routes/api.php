@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ComunicadosController;
 use App\Http\Controllers\Api\ConserjesController;
 use App\Http\Controllers\Api\ControlAccesoController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DashboardMetricasController;
 use App\Http\Controllers\Api\EmpleadosController;
 use App\Http\Controllers\Api\FuncionesDashboardController;
 use App\Http\Controllers\Api\GastosComunesAdminController;
@@ -55,6 +56,10 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
 
 Route::middleware(['auth:sanctum', 'role.proyecto:administrador,superadmin,propietario,residente,conserje'])->group(function (): void {
     Route::get('dashboard/modulos', [DashboardController::class, 'modulos']);
+});
+
+Route::middleware(['auth:sanctum', 'role.proyecto:administrador,conserje'])->group(function (): void {
+    Route::get('dashboard/metricas', [DashboardMetricasController::class, 'operativas']);
 });
 
 Route::middleware(['auth:sanctum', 'role.proyecto:administrador', 'modulo:asistente_ia_admin'])->prefix('admin/asistente')->group(function (): void {

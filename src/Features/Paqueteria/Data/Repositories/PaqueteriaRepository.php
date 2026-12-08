@@ -95,6 +95,14 @@ final class PaqueteriaRepository implements PaqueteriaRepositoryInterface
         return $paquetes->map(fn (Paquete $p) => PaqueteDto::fromModel($p)->toEntity())->all();
     }
 
+    public function contarPendientes(string $proyectoId): int
+    {
+        return Paquete::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('estado', 'pendiente')
+            ->count();
+    }
+
     public function marcarRetirado(string $paqueteId, string $retiradoPorNombre): PaqueteEntity
     {
         $paquete = Paquete::query()->find($paqueteId);

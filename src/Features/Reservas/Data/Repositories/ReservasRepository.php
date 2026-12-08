@@ -105,6 +105,14 @@ final class ReservasRepository implements ReservasRepositoryInterface
             ->all();
     }
 
+    public function contarPendientes(string $proyectoId): int
+    {
+        return ReservaModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('estado', EstadoReserva::Pendiente->value)
+            ->count();
+    }
+
     public function obtener(string $id, string $proyectoId): Reserva
     {
         $reserva = $this->consultaConRelaciones()

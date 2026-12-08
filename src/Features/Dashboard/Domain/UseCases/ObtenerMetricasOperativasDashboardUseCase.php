@@ -1,0 +1,114 @@
+<?php
+
+namespace Features\Dashboard\Domain\UseCases;
+
+use Features\Acceso\Domain\Repositories\VinculoUnidadRepositoryInterface;
+use Features\Dashboard\Domain\Contracts\AutorizadorCapacidades;
+use Features\Dashboard\Domain\Contracts\VerificadorModulo;
+use Features\Dashboard\Domain\Entities\MetricasGastosComunesDashboard;
+use Features\Dashboard\Domain\Entities\MetricasOperativasDashboard;
+use Features\Dashboard\Domain\Entities\MetricasUnidadesDashboard;
+use Features\Dashboard\Domain\Entities\MetricasVotacionesDashboard;
+use Features\Dashboard\Domain\Repositories\DashboardRepositoryInterface;
+use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
+use Features\Marketplace\Domain\Repositories\MarketplaceRepositoryInterface;
+use Features\Paqueteria\Domain\Repositories\PaqueteriaRepositoryInterface;
+use Features\Reservas\Domain\Repositories\ReservasRepositoryInterface;
+use Features\Votaciones\Domain\Repositories\VotacionesRepositoryInterface;
+
+final class ObtenerMetricasOperativasDashboardUseCase
+{
+    public function __construct(
+        private readonly DashboardRepositoryInterface $dashboard,
+        private readonly AutorizadorCapacidades $autorizador,
+        private readonly VerificadorModulo $modulos,
+        private readonly GastosComunesRepositoryInterface $gastosComunes,
+        private readonly VotacionesRepositoryInterface $votaciones,
+        private readonly VinculoUnidadRepositoryInterface $vinculos,
+        private readonly ReservasRepositoryInterface $reservas,
+        private readonly PaqueteriaRepositoryInterface $paqueteria,
+        private readonly MarketplaceRepositoryInterface $marketplace,
+    ) {}
+
+    public function execute(string $usuarioId, string $proyectoId): MetricasOperativasDashboard
+    {
+        $proyecto = $this->dashboard->obtenerProyectoDelUsuario($usuarioId, $proyectoId);
+        $proyectoActivoId = $proyecto->id();
+
+        $gastosComunes = null;
+        if ($this->puedeVer($usuarioId, $proyectoActivoId, 'gastos.ver_metricas', 'gastos_comunes')) {
+            $metricas = $this->gastosComunes->obtenerMetricas($proyectoActivoId);
+            $gastosComunes = new MetricasGastosComunesDashboard(
+                periodo: $metricas->periodoSeleccionado(),
+                periodoNombre: $metricas->periodoNombre(),
+                totalUnidades: $metricas->totalUnidades(),
+                unidadesPagadas: $metricas->unidadesPagadas(),
+                porcentajePagado: $metricas->porcentajePagado(),
+                montoRecaudado: $metricas->montoRecaudado(),
+                montoEmitido: $metricas->montoEmitido(),
+                montoGastosOrdinarios: $metricas->montoGastosOrdinarios(),
+            );
+        }
+
+        $votaciones = null;
+        if ($this->puedeVer($usuarioId, $proyectoActivoId, 'votaciones.ver', 'votaciones')) {
+            $resumen = $this->votaciones->obtenerResumen($proyectoActivoId);
+            $votaciones = new MetricasVotacionesDashboard(
+                activas: $resumen->activas(),
+                programadas: $resumen->programadas(),
+                cerradas: $resumen->cerradas(),
+                totalVotos: $resumen->totalVotos(),
+            );
+        }
+
+        $unidades = null;
+        if ($this->autorizador->puede($usuarioId, $proyectoActivoId, 'residentes.gestionar')) {
+            $resumen = $this->vinculos->obtenerResumenUnidadesActivas($proyectoActivoId);
+            $unidades = new MetricasUnidadesDashboard(
+                total: $resumen->total(),
+                conResidentes: $resumen->conResidentes(),
+                sinResidentes: $resumen->sinResidentes(),
+            );
+        }
+
+        $reservasPendientes = $this->puedeVer(
+            $usuarioId,
+            $proyectoActivoId,
+            'reservas.gestionar',
+            'instalaciones_extra',
+        ) ? $this->reservas->contarPendientes($proyectoActivoId) : null;
+
+        $paquetesPendientes = $this->puedeVer(
+            $usuarioId,
+            $proyectoActivoId,
+            'paqueteria.ver',
+            'paqueteria',
+        ) ? $this->paqueteria->contarPendientes($proyectoActivoId) : null;
+
+        $publicacionesPendientes = $this->puedeVer(
+            $usuarioId,
+            $proyectoActivoId,
+            'marketplace.aprobar',
+            'marketplace',
+        ) ? $this->marketplace->contarPendientes($proyectoActivoId) : null;
+
+        return new MetricasOperativasDashboard(
+            gastosComunes: $gastosComunes,
+            votaciones: $votaciones,
+            unidades: $unidades,
+            reservasPendientes: $reservasPendientes,
+            paquetesPendientes: $paquetesPendientes,
+            publicacionesPendientes: $publicacionesPendientes,
+        );
+    }
+
+    private function puedeVer(
+        string $usuarioId,
+        string $proyectoId,
+        string $capacidad,
+        string $modulo,
+    ): bool {
+        return $this->autorizador->puede($usuarioId, $proyectoId, $capacidad)
+            && $this->modulos->estaHabilitado($usuarioId, $proyectoId, $modulo);
+    }
+}

@@ -33,6 +33,8 @@ interface ReservasRepositoryInterface
 
     public function obtener(string $id, string $proyectoId): Reserva;
 
+    public function contarPendientes(string $proyectoId): int;
+
     /**
      * Reasigna las reservas activas futuras de un usuario desde una unidad
      * de origen a una unidad de destino.

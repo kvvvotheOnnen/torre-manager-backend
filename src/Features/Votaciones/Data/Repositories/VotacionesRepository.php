@@ -8,6 +8,7 @@ use App\Models\VotacionVoto as VotacionVotoModel;
 use Features\Votaciones\Domain\Entities\EstadoVotacion;
 use Features\Votaciones\Domain\Entities\OpcionVotacion;
 use Features\Votaciones\Domain\Entities\ResultadoOpcion;
+use Features\Votaciones\Domain\Entities\ResumenVotaciones;
 use Features\Votaciones\Domain\Entities\Votacion;
 use Features\Votaciones\Domain\Exceptions\VotacionNoEncontradaException;
 use Features\Votaciones\Domain\Exceptions\VotoDuplicadoException;
@@ -38,6 +39,38 @@ final class VotacionesRepository implements VotacionesRepositoryInterface
                 $votaciones,
                 static fn (Votacion $votacion): bool => $votacion->estado() === $estado,
             ),
+        );
+    }
+
+    public function obtenerResumen(string $proyectoId): ResumenVotaciones
+    {
+        $hoy = now()->timezone('America/Santiago')->toDateString();
+
+        $activas = VotacionModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereDate('fecha_inicio', '<=', $hoy)
+            ->whereDate('fecha_fin', '>=', $hoy)
+            ->count();
+
+        $programadas = VotacionModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereDate('fecha_inicio', '>', $hoy)
+            ->count();
+
+        $cerradas = VotacionModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereDate('fecha_fin', '<', $hoy)
+            ->count();
+
+        $totalVotos = VotacionVotoModel::query()
+            ->whereHas('votacion', fn ($query) => $query->where('proyecto_id', $proyectoId))
+            ->count();
+
+        return new ResumenVotaciones(
+            activas: $activas,
+            programadas: $programadas,
+            cerradas: $cerradas,
+            totalVotos: $totalVotos,
         );
     }
 

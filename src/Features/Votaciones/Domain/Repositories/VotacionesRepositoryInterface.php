@@ -3,12 +3,15 @@
 namespace Features\Votaciones\Domain\Repositories;
 
 use Features\Votaciones\Domain\Entities\EstadoVotacion;
+use Features\Votaciones\Domain\Entities\ResumenVotaciones;
 use Features\Votaciones\Domain\Entities\Votacion;
 
 interface VotacionesRepositoryInterface
 {
     /** @return Votacion[] */
     public function listar(string $proyectoId, ?EstadoVotacion $estado = null): array;
+
+    public function obtenerResumen(string $proyectoId): ResumenVotaciones;
 
     public function obtener(string $id, string $proyectoId): Votacion;
 
