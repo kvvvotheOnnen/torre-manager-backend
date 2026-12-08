@@ -106,6 +106,7 @@ final class GastosComunesResidenteController extends Controller
             'total_mes' => $boleta->totalMes(),
             'total_a_pagar' => $boleta->totalAPagar(),
             'estado' => $boleta->estado()->value,
+            'fecha_generacion' => $boleta->fechaGeneracion(),
         ];
     }
 

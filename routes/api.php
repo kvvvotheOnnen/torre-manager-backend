@@ -62,6 +62,10 @@ Route::middleware(['auth:sanctum', 'role.proyecto:administrador,conserje'])->gro
     Route::get('dashboard/metricas', [DashboardMetricasController::class, 'operativas']);
 });
 
+Route::middleware(['auth:sanctum', 'role.proyecto:residente,propietario'])->group(function (): void {
+    Route::get('dashboard/residente', [DashboardMetricasController::class, 'residente']);
+});
+
 Route::middleware(['auth:sanctum', 'role.proyecto:administrador', 'modulo:asistente_ia_admin'])->prefix('admin/asistente')->group(function (): void {
     Route::get('documento', [AsistenteAdminController::class, 'mostrar']);
     Route::post('documento', [AsistenteAdminController::class, 'subir']);

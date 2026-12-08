@@ -729,6 +729,8 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             totalMes: (int) $boleta->total_mes,
             totalAPagar: (int) $boleta->total_a_pagar,
             estado: EstadoBoletaGastoComun::tryFrom((string) $boleta->estado) ?? EstadoBoletaGastoComun::Pendiente,
+            fechaGeneracion: $boleta->periodo?->generado_at?->toDateString()
+                ?? $boleta->created_at?->toDateString(),
         );
     }
 

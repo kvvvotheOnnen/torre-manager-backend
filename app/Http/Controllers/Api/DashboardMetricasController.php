@@ -4,12 +4,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Features\Auth\Domain\Entities\Rol;
+use Features\Dashboard\Domain\Entities\DeudaResidenteDashboard;
 use Features\Dashboard\Domain\Entities\MetricasGastosComunesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasOperativasDashboard;
 use Features\Dashboard\Domain\Entities\MetricasUnidadesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasVotacionesDashboard;
+use Features\Dashboard\Domain\Entities\NoticiaResumenDashboard;
+use Features\Dashboard\Domain\Entities\ProximoGastoComunDashboard;
+use Features\Dashboard\Domain\Entities\ResumenResidenteDashboard;
+use Features\Dashboard\Domain\Entities\VotacionResumenDashboard;
 use Features\Dashboard\Domain\Exceptions\ProyectoNoDisponibleException;
 use Features\Dashboard\Domain\UseCases\ObtenerMetricasOperativasDashboardUseCase;
+use Features\Dashboard\Domain\UseCases\ObtenerResumenResidenteDashboardUseCase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -41,6 +47,34 @@ final class DashboardMetricasController extends Controller
         }
 
         return response()->json($this->serializar($metricas));
+    }
+
+    public function residente(
+        Request $request,
+        ObtenerResumenResidenteDashboardUseCase $casoDeUso,
+    ): JsonResponse {
+        if ($request->user()->rol === Rol::Superadmin->value) {
+            return response()->json([
+                'message' => 'El resumen de residente no está disponible para superadmin.',
+            ], 403);
+        }
+
+        $proyectoId = $request->header('X-Proyecto-Id') ?? $request->input('proyecto_id');
+
+        if ($proyectoId === null || $proyectoId === '') {
+            return response()->json(['message' => 'Proyecto no encontrado.'], 404);
+        }
+
+        try {
+            $resumen = $casoDeUso->execute(
+                (string) $request->user()->getAuthIdentifier(),
+                (string) $proyectoId,
+            );
+        } catch (ProyectoNoDisponibleException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 404);
+        }
+
+        return response()->json($this->serializarResumenResidente($resumen));
     }
 
     /**
@@ -109,6 +143,67 @@ final class DashboardMetricasController extends Controller
             'total' => $metricas->total(),
             'con_residentes' => $metricas->conResidentes(),
             'sin_residentes' => $metricas->sinResidentes(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializarResumenResidente(ResumenResidenteDashboard $resumen): array
+    {
+        return [
+            'deudas_pendientes' => $this->serializarDeudas($resumen->deudas()),
+            'proximo_gasto_comun' => $this->serializarProximoGasto($resumen->proximoGastoComun()),
+            'noticias' => array_map(
+                static fn (NoticiaResumenDashboard $noticia): array => [
+                    'id' => $noticia->id(),
+                    'titulo' => $noticia->titulo(),
+                    'creado_en' => $noticia->creadoEn(),
+                ],
+                $resumen->noticias(),
+            ),
+            'votaciones' => array_map(
+                static fn (VotacionResumenDashboard $votacion): array => [
+                    'id' => $votacion->id(),
+                    'titulo' => $votacion->titulo(),
+                    'fecha_fin' => $votacion->fechaFin(),
+                    'estado_visual' => $votacion->estadoVisual()->value,
+                    'dias_restantes' => $votacion->diasRestantes(),
+                ],
+                $resumen->votaciones(),
+            ),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function serializarDeudas(?DeudaResidenteDashboard $deudas): ?array
+    {
+        if ($deudas === null) {
+            return null;
+        }
+
+        return [
+            'total_pendiente' => $deudas->totalPendiente(),
+            'tiene_deuda' => $deudas->tieneDeuda(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function serializarProximoGasto(?ProximoGastoComunDashboard $gasto): ?array
+    {
+        if ($gasto === null) {
+            return null;
+        }
+
+        return [
+            'periodo' => $gasto->periodo(),
+            'periodo_nombre' => $gasto->periodoNombre(),
+            'fecha_generacion' => $gasto->fechaGeneracion(),
+            'monto' => $gasto->monto(),
         ];
     }
 }

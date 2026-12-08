@@ -25,6 +25,7 @@ final class BoletaGastoComun
         private readonly int $totalMes,
         private readonly int $totalAPagar,
         private readonly EstadoBoletaGastoComun $estado,
+        private readonly ?string $fechaGeneracion = null,
     ) {}
 
     public function id(): string
@@ -125,5 +126,10 @@ final class BoletaGastoComun
     public function estado(): EstadoBoletaGastoComun
     {
         return $this->estado;
+    }
+
+    public function fechaGeneracion(): ?string
+    {
+        return $this->fechaGeneracion;
     }
 }
