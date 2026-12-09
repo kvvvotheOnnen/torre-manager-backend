@@ -14,7 +14,7 @@ zona horaria `America/Santiago` para definir el día actual.
 ## Cambios
 
 ### `EstadoDia`
-- Nuevo caso `Pasado` con etiqueta `Día pasado`.
+- Nuevo caso `Pasado` con etiqueta de API `No disponible`.
 
 ### `ObtenerCalendarioEspacioUseCase`
 - Calcula `hoy` con `now('America/Santiago')->toDateString()`.

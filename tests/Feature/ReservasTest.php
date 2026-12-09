@@ -73,7 +73,7 @@ final class ReservasTest extends TestCase
 
             $dias = collect($response->json('dias'))->keyBy('fecha');
             $this->assertSame('pasado', $dias['2026-12-14']['estado']);
-            $this->assertSame('Día pasado', $dias['2026-12-14']['estado_etiqueta']);
+            $this->assertSame('No disponible', $dias['2026-12-14']['estado_etiqueta']);
             $this->assertSame('disponible', $dias['2026-12-15']['estado']);
             $this->assertSame('disponible', $dias['2026-12-16']['estado']);
         } finally {
