@@ -18,7 +18,7 @@ final class CrearMultaGastoComunRequest extends FormRequest
     {
         return [
             'unidad_principal_id' => ['required', 'integer', 'exists:unidades_principales,id'],
-            'monto' => ['required', 'integer', 'min:1'],
+            'monto' => ['required', 'integer', 'min:100', 'max:10000000'],
             'motivo' => ['required', 'string', 'max:255'],
         ];
     }

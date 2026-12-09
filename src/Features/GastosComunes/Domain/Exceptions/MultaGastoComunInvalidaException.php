@@ -30,4 +30,9 @@ final class MultaGastoComunInvalidaException extends RuntimeException
     {
         return new self('El monto de la multa debe ser mayor a cero.');
     }
+
+    public static function becauseMontoFueraDeRango(): self
+    {
+        return new self('El monto de la multa debe estar entre $100 y $10.000.000.');
+    }
 }

@@ -33,6 +33,15 @@ Rama: `feature/koke/gastos-comunes-multas/2026-12-09`
 - `vendor/bin/pint --dirty`: aplicado.
 - Suite completa: 342 aprobadas; los 29 errores restantes corresponden a permisos del directorio `storage/framework/testing` del entorno local, ajenos a este cambio.
 
+## Ajuste posterior: rango de monto de la multa
+
+- `CrearMultaGastoComunRequest` ahora exige `monto` entre `100` y `10.000.000` CLP.
+- `GastosComunesRepository::crearMulta` valida el mismo rango y lanza `MultaGastoComunInvalidaException::becauseMontoFueraDeRango`.
+- Migración `2026_12_09_000008_add_monto_range_to_gastos_comunes_multas` agrega en PostgreSQL el constraint `gastos_comunes_multas_monto_range_check CHECK (monto >= 100 AND monto <= 10000000)`. En SQLite (tests) se omite porque no permite agregar constraints a tablas existentes.
+- Se verificó la data existente antes de migrar: no había multas fuera de rango.
+- Test añadido: `0`, `99` y `10.000.001` se rechazan; `100` y `10.000.000` se aceptan.
+- Verificación: `php artisan test --filter=GastosComunes` con 35 pruebas aprobadas y `vendor/bin/pint --dirty` sin cambios.
+
 ## Pendientes
 
 - Evaluar si se requiere pago de multa fuera de una boleta pendiente.

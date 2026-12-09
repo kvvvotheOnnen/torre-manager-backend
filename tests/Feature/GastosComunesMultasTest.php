@@ -75,6 +75,33 @@ class GastosComunesMultasTest extends TestCase
         $this->assertSame(0, MultaGastoComun::query()->count());
     }
 
+    public function test_valida_el_rango_del_monto_de_la_multa(): void
+    {
+        [$proyecto, $unidad, , $admin] = $this->estructura();
+
+        Sanctum::actingAs($admin);
+
+        foreach ([0, 99, 10_000_001] as $monto) {
+            $this->postJson('/api/admin/gastos-comunes/multas', [
+                'unidad_principal_id' => $unidad->getKey(),
+                'monto' => $monto,
+                'motivo' => 'Fuera de rango',
+            ], $this->cabecera($proyecto))->assertStatus(422);
+        }
+
+        $this->assertSame(0, MultaGastoComun::query()->count());
+
+        foreach ([100, 10_000_000] as $monto) {
+            $this->postJson('/api/admin/gastos-comunes/multas', [
+                'unidad_principal_id' => $unidad->getKey(),
+                'monto' => $monto,
+                'motivo' => 'Monto válido',
+            ], $this->cabecera($proyecto))->assertCreated();
+        }
+
+        $this->assertSame(2, MultaGastoComun::query()->count());
+    }
+
     public function test_generacion_incluye_multa_en_boleta_sin_sumar_al_gasto(): void
     {
         [$proyecto, $unidad, $residente, $admin] = $this->estructura();

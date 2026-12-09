@@ -310,8 +310,8 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         int $monto,
         string $motivo,
     ): MultaGastoComun {
-        if ($monto <= 0) {
-            throw MultaGastoComunInvalidaException::becauseMontoInvalido();
+        if ($monto < 100 || $monto > 10_000_000) {
+            throw MultaGastoComunInvalidaException::becauseMontoFueraDeRango();
         }
 
         $unidad = UnidadPrincipal::query()
