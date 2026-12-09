@@ -60,6 +60,7 @@ return [
             'control_acceso.registrar',
             'alertas.leer',
             'reservas.gestionar',
+            'reservas.bloquear',
             'residentes.gestionar',
             'paqueteria.ver',
             'paqueteria.gestionar',

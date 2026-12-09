@@ -35,9 +35,17 @@ conserva en el historial, pero el residente solo ve el día como no disponible.
 - Nueva capacidad `reservas.bloquear`, exclusiva de administrador.
 - Acción `bloquear_dias` en las funciones de reservas.
 
+## Consecuencias de permisos
+
+- El conserje ahora también tiene `reservas.bloquear`: puede bloquear,
+  desbloquear y ver el historial de bloqueos.
+- No se le agregó `reservas.configurar_precio`; la edición del precio de
+  referencia sigue siendo exclusiva de administrador.
+
 ## Verificación
 
 - `php artisan test --filter=ReservasBloqueos`: 5 pruebas aprobadas.
+- `php artisan test --filter=ReservasPagos`: 6 pruebas aprobadas.
 - `php artisan test --filter=Reservas`: 25 pruebas aprobadas.
 - `php artisan test --filter=FuncionesDashboard`: 5 pruebas aprobadas.
 - `php artisan test --filter=Capacidades`: 8 pruebas aprobadas.

@@ -69,7 +69,7 @@ final class ReservasBloqueosTest extends TestCase
         );
     }
 
-    public function test_residente_no_puede_bloquear_ni_reservar_un_dia_bloqueado(): void
+    public function test_residente_no_puede_bloquear_ni_reservar_pero_conserje_si_puede(): void
     {
         [$proyecto, $unidad, $propietario, $espacio] = $this->estructura();
         $admin = $this->usuarioConRol('administrador', $proyecto);
@@ -94,11 +94,20 @@ final class ReservasBloqueosTest extends TestCase
             ->assertStatus(409);
 
         Sanctum::actingAs($conserje);
-        $this->postJson('/api/reservas/bloqueos', [
+        $bloqueoConserje = $this->postJson('/api/reservas/bloqueos', [
             'instalacion_extra_id' => $espacio->getKey(),
             'fecha' => '2026-12-22',
-            'motivo' => 'Intento de conserje',
-        ], $headers)->assertForbidden();
+            'motivo' => 'Bloqueo de conserje',
+        ], $headers)->assertCreated()->json('bloqueo.id');
+
+        $this->getJson('/api/reservas/bloqueos', $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'bloqueos');
+
+        $this->postJson("/api/reservas/bloqueos/{$bloqueoConserje}/desbloquear", [], $headers)
+            ->assertOk()
+            ->assertJsonPath('bloqueo.activo', false)
+            ->assertJsonPath('bloqueo.motivo', 'Bloqueo de conserje');
     }
 
     public function test_no_permite_bloquear_dia_ocupado_ni_duplicado(): void
