@@ -18,7 +18,7 @@ final class ValidarFechaReservaService
             throw ReservaInvalidaException::porque('La fecha no es válida.');
         }
 
-        $hoy = new DateTimeImmutable('today');
+        $hoy = new DateTimeImmutable(now('America/Santiago')->toDateString());
 
         if ($fechaReserva < $hoy) {
             throw ReservaInvalidaException::porque('No puedes reservar una fecha pasada.');

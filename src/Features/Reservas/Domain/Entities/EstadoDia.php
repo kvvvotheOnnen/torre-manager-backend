@@ -8,6 +8,7 @@ enum EstadoDia: string
     case Pendiente = 'pendiente';
     case Ocupado = 'ocupado';
     case Propio = 'propio';
+    case Pasado = 'pasado';
 
     public function etiqueta(): string
     {
@@ -16,6 +17,7 @@ enum EstadoDia: string
             self::Pendiente => 'Pendiente de aprobación',
             self::Ocupado => 'Agendado por otro residente',
             self::Propio => 'Tu reserva',
+            self::Pasado => 'Día pasado',
         };
     }
 }

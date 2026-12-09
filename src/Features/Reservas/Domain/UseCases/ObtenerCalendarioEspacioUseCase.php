@@ -49,6 +49,7 @@ final class ObtenerCalendarioEspacioUseCase
 
         $dias = [];
         $cursor = $inicio;
+        $hoy = now('America/Santiago')->toDateString();
 
         while ($cursor <= $fin) {
             $fecha = $cursor->format('Y-m-d');
@@ -56,6 +57,7 @@ final class ObtenerCalendarioEspacioUseCase
             $esPropia = $reserva?->esDeUsuario($usuarioId) ?? false;
 
             $estado = match (true) {
+                $reserva === null && $fecha < $hoy => EstadoDia::Pasado,
                 $reserva === null => EstadoDia::Disponible,
                 $esPropia && $reserva->estado() === EstadoReserva::Aprobada => EstadoDia::Propio,
                 $reserva->estado() === EstadoReserva::Pendiente => EstadoDia::Pendiente,
