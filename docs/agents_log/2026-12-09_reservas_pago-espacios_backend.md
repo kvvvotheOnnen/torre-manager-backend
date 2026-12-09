@@ -76,6 +76,8 @@ gratuita sin pasarela.
   (`/#/...`) y define rutas de regreso para ambos módulos.
 - Se actualizaron `.env.example`, `deploy/env.staging.example` y
   `deploy/env.production.example`.
+- Las URLs con hash (`#`) se dejaron entre comillas porque phpdotenv
+  interpreta `#` como comentario si el valor no está citado.
 
 ## Verificación
 
