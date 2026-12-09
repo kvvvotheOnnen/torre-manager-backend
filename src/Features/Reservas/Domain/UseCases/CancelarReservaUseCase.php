@@ -28,6 +28,10 @@ final class CancelarReservaUseCase
             throw AccionReservaNoPermitidaException::porqueElEstadoNoLoPermite();
         }
 
+        if ($reserva->estaPagada()) {
+            throw ReservaInvalidaException::porque('No puedes cancelar una reserva que ya fue pagada.');
+        }
+
         if ($reserva->fecha() <= now()->format('Y-m-d')) {
             throw ReservaInvalidaException::porque('Solo puedes cancelar reservas futuras.');
         }

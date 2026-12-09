@@ -8,6 +8,7 @@ enum EstadoReserva: string
     case Aprobada = 'aprobada';
     case Rechazada = 'rechazada';
     case Cancelada = 'cancelada';
+    case Expirada = 'expirada';
 
     public function etiqueta(): string
     {
@@ -16,6 +17,7 @@ enum EstadoReserva: string
             self::Aprobada => 'Aprobada',
             self::Rechazada => 'Rechazada',
             self::Cancelada => 'Cancelada',
+            self::Expirada => 'Expirada por falta de pago',
         };
     }
 

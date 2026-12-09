@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\InfraestructuraController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\NotificacionesController;
 use App\Http\Controllers\Api\PagoWebpayController;
+use App\Http\Controllers\Api\ReservaPagoWebpayController;
 use App\Http\Controllers\Api\PaqueteriaController;
 use App\Http\Controllers\Api\RegistroResidenteController;
 use App\Http\Controllers\Api\ReservasController;
@@ -33,6 +34,9 @@ Route::post('/login', [AuthController::class, 'login']);
 
 Route::get('pagos/webpay/redirigir/{token}', [PagoWebpayController::class, 'redirigir']);
 Route::match(['get', 'post'], 'pagos/webpay/retorno', [PagoWebpayController::class, 'retorno']);
+
+Route::get('pagos/reservas/redirigir/{token}', [ReservaPagoWebpayController::class, 'redirigir']);
+Route::match(['get', 'post'], 'pagos/reservas/retorno', [ReservaPagoWebpayController::class, 'retorno']);
 
 Route::middleware('throttle:30,1')->prefix('registro')->group(function (): void {
     Route::get('proyectos', [RegistroResidenteController::class, 'proyectos']);
@@ -242,6 +246,7 @@ Route::middleware(['auth:sanctum', 'puede:reservas.solicitar'])->prefix('reserva
     Route::get('mis-reservas', [ReservasController::class, 'misReservas']);
     Route::get('terminos', [ReservasController::class, 'terminos']);
     Route::post('/', [ReservasController::class, 'store']);
+    Route::post('{id}/pagar', [ReservasController::class, 'pagar'])->whereNumber('id');
     Route::post('{id}/cancelar', [ReservasController::class, 'cancelar'])->whereNumber('id');
 });
 
@@ -249,6 +254,10 @@ Route::middleware(['auth:sanctum', 'puede:reservas.gestionar'])->prefix('reserva
     Route::get('/', [ReservasController::class, 'index']);
     Route::post('{id}/aprobar', [ReservasController::class, 'aprobar'])->whereNumber('id');
     Route::post('{id}/rechazar', [ReservasController::class, 'rechazar'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', 'puede:reservas.configurar_precio'])->prefix('reservas')->group(function (): void {
+    Route::put('espacios/{id}/precio-referencia', [ReservasController::class, 'actualizarPrecioReferencia'])->whereNumber('id');
 });
 
 Route::middleware(['auth:sanctum', 'puede:control_acceso.mis_visitas'])->prefix('control-acceso')->group(function (): void {

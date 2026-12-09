@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Reserva extends Model
 {
@@ -24,6 +25,11 @@ class Reserva extends Model
         'acepta_terminos',
         'terminos_version',
         'estado',
+        'monto',
+        'estado_pago',
+        'pago_expira_en',
+        'pagado_en',
+        'precio_referencia',
         'motivo_rechazo',
         'decidido_por',
         'decidido_en',
@@ -35,6 +41,10 @@ class Reserva extends Model
             'fecha' => 'date',
             'cantidad_personas' => 'integer',
             'acepta_terminos' => 'boolean',
+            'monto' => 'integer',
+            'pago_expira_en' => 'datetime',
+            'pagado_en' => 'datetime',
+            'precio_referencia' => 'integer',
             'decidido_en' => 'datetime',
         ];
     }
@@ -62,5 +72,10 @@ class Reserva extends Model
     public function decididoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decidido_por');
+    }
+
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(PagoReserva::class, 'reserva_id');
     }
 }

@@ -10,6 +10,7 @@ final class EspacioReservable
         private readonly string $nombre,
         private readonly ?string $descripcion,
         private readonly int $capacidad,
+        private readonly int $precioReferencia,
         private readonly bool $reservable,
         private readonly bool $requiereAprobacion,
         private readonly int $diasAnticipacion,
@@ -40,6 +41,11 @@ final class EspacioReservable
     public function capacidad(): int
     {
         return $this->capacidad;
+    }
+
+    public function precioReferencia(): int
+    {
+        return $this->precioReferencia;
     }
 
     public function reservable(): bool

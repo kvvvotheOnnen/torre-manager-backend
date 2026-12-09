@@ -21,6 +21,7 @@ class InstalacionExtra extends Model
         'nombre',
         'capacidad',
         'descripcion',
+        'precio_referencia',
         'imagen',
         'reservable',
         'requiere_aprobacion',
@@ -32,6 +33,7 @@ class InstalacionExtra extends Model
     {
         return [
             'capacidad' => 'integer',
+            'precio_referencia' => 'integer',
             'reservable' => 'boolean',
             'requiere_aprobacion' => 'boolean',
             'dias_anticipacion' => 'integer',
@@ -56,6 +58,7 @@ class InstalacionExtra extends Model
             proyectoId: (string) $this->proyecto_id,
             nombre: $this->nombre,
             capacidad: (int) $this->capacidad,
+            precioReferencia: (int) ($this->precio_referencia ?? 0),
             descripcion: $this->descripcion,
             atributos: $this->atributos ?? [],
         );

@@ -69,6 +69,33 @@ final class DatabaseSeeder extends Seeder
         ]);
         $this->asegurarMembresia($residente, $proyecto->getKey(), Rol::Residente);
 
+        $residente2 = User::factory()->create([
+            'nombre' => 'Residente Dos Demo',
+            'email' => env('RESIDENTE2_EMAIL', 'residente2@torremanager.test'),
+            'password' => Hash::make(env('RESIDENTE2_PASSWORD', 'password')),
+            'rol' => Rol::Residente->value,
+            'proyecto_id' => $proyecto->getKey(),
+            'telefono' => '+56933333335',
+            'telefono_emergencia' => '+56933333336',
+            'nombre_emergencia' => 'Contacto Residente Dos',
+        ]);
+        $this->asegurarMembresia($residente2, $proyecto->getKey(), Rol::Residente);
+
+        $unidad805 = UnidadPrincipal::query()
+            ->where('identificador', 'Unidad-805')
+            ->whereHas('agrupacion', fn ($q) => $q->where('proyecto_id', $proyecto->getKey()))
+            ->first();
+
+        if ($unidad805 !== null) {
+            UnidadUsuario::query()->create([
+                'unidad_principal_id' => $unidad805->getKey(),
+                'usuario_id' => $residente2->getKey(),
+                'tipo_vinculo' => 'arrendatario',
+                'fecha_inicio' => now()->subMonths(3)->toDateString(),
+                'es_actual' => true,
+            ]);
+        }
+
         $propietario = User::factory()->create([
             'nombre' => 'Propietario Demo',
             'email' => env('PROPIETARIO_EMAIL', 'propietario@torremanager.test'),

@@ -128,9 +128,11 @@ final class ReservasTest extends TestCase
             ->assertCreated()->json('reserva.id');
 
         Sanctum::actingAs($admin);
-        $this->postJson("/api/reservas/{$aprobada}/aprobar", [], $headers)
+        $this->postJson("/api/reservas/{$aprobada}/aprobar", ['monto' => 30000], $headers)
             ->assertOk()
-            ->assertJsonPath('reserva.estado', 'aprobada');
+            ->assertJsonPath('reserva.estado', 'aprobada')
+            ->assertJsonPath('reserva.monto', 30000)
+            ->assertJsonPath('reserva.estado_pago', 'pendiente');
 
         $this->postJson("/api/reservas/{$rechazada}/rechazar", [
             'motivo' => 'El espacio está reservado para mantenimiento.',
@@ -153,7 +155,41 @@ final class ReservasTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'reservas');
 
-        $this->postJson("/api/reservas/{$aprobada}/aprobar", [], $headers)->assertForbidden();
+        $this->postJson("/api/reservas/{$aprobada}/aprobar", ['monto' => 0], $headers)->assertForbidden();
+    }
+
+    public function test_mis_reservas_ordena_por_creacion_mas_reciente(): void
+    {
+        [$proyecto, $unidad, $propietario, $espacio] = $this->estructura();
+        $headers = ['X-Proyecto-Id' => (string) $proyecto->getKey()];
+        $base = [
+            'proyecto_id' => $proyecto->getKey(),
+            'instalacion_extra_id' => $espacio->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $propietario->getKey(),
+            'estado' => EstadoReserva::Pendiente->value,
+        ];
+
+        $antigua = Reserva::factory()->create($base + [
+            'fecha' => now()->addDays(3)->format('Y-m-d'),
+            'created_at' => now()->subDays(2),
+        ]);
+        $media = Reserva::factory()->create($base + [
+            'fecha' => now()->addDays(4)->format('Y-m-d'),
+            'created_at' => now()->subDay(),
+        ]);
+        $reciente = Reserva::factory()->create($base + [
+            'fecha' => now()->addDays(2)->format('Y-m-d'),
+            'created_at' => now()->subHour(),
+        ]);
+
+        Sanctum::actingAs($propietario);
+        $response = $this->getJson('/api/reservas/mis-reservas', $headers)->assertOk();
+
+        $this->assertSame(
+            [(string) $reciente->getKey(), (string) $media->getKey(), (string) $antigua->getKey()],
+            collect($response->json('reservas'))->pluck('id')->all(),
+        );
     }
 
     public function test_residente_cancela_su_reserva_y_no_la_de_otro(): void

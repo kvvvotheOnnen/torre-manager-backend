@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Features\GastosComunes\Domain\Entities\PagoGastoComun;
+use App\Http\Responses\PaginaResultadoPagoWebpay;
 use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
 use Features\GastosComunes\Domain\UseCases\CancelarPagoGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ConfirmarPagoGastoComunUseCase;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -55,7 +54,7 @@ HTML;
         ]);
     }
 
-    public function retorno(Request $request): RedirectResponse
+    public function retorno(Request $request): \Illuminate\Http\Response
     {
         $pago = null;
 
@@ -75,24 +74,11 @@ HTML;
             report($exception);
         }
 
-        return redirect()->away($this->urlResultado($pago));
-    }
-
-    private function urlResultado(?PagoGastoComun $pago): string
-    {
-        $base = (string) config('transbank.frontend_result_url');
-        $parametros = [
-            'pago_id' => $pago?->id(),
-            'estado' => $pago?->estado()->value ?? 'error',
-            'monto' => $pago?->monto(),
-            'boleta_id' => $pago?->boletaId(),
-        ];
-
-        $parametros = array_filter(
-            $parametros,
-            static fn (mixed $valor): bool => $valor !== null && $valor !== '',
+        return PaginaResultadoPagoWebpay::crear(
+            origen: 'gastos',
+            estado: $pago?->estado()->value,
+            monto: $pago?->monto(),
+            referencia: $pago?->id(),
         );
-
-        return $base.'?'.http_build_query($parametros);
     }
 }

@@ -2,8 +2,11 @@
 
 namespace Features\Reservas\Domain\Repositories;
 
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
 use Features\Reservas\Domain\Entities\EspacioReservable;
+use Features\Reservas\Domain\Entities\EstadoPagoReserva;
 use Features\Reservas\Domain\Entities\EstadoReserva;
+use Features\Reservas\Domain\Entities\PagoReserva;
 use Features\Reservas\Domain\Entities\Reserva;
 
 interface ReservasRepositoryInterface
@@ -12,6 +15,52 @@ interface ReservasRepositoryInterface
     public function listarEspacios(string $proyectoId): array;
 
     public function obtenerEspacio(string $id, string $proyectoId): EspacioReservable;
+
+    public function actualizarPrecioReferencia(
+        string $espacioId,
+        string $proyectoId,
+        int $precioReferencia,
+    ): EspacioReservable;
+
+    public function obtenerReservaPagable(
+        string $id,
+        string $proyectoId,
+        string $usuarioId,
+    ): Reserva;
+
+    public function crearPagoIniciado(
+        string $reservaId,
+        string $proyectoId,
+        string $usuarioId,
+        string $buyOrder,
+        string $sessionId,
+        int $monto,
+    ): PagoReserva;
+
+    public function actualizarPagoToken(string $pagoId, string $token, string $urlWebpay): void;
+
+    public function obtenerPagoPorToken(string $token): ?PagoReserva;
+
+    public function obtenerUrlWebpayPorToken(string $token): ?string;
+
+    public function marcarPagoAprobado(
+        string $pagoId,
+        ResultadoTransaccionWebpay $resultado,
+    ): PagoReserva;
+
+    public function marcarPagoFallido(
+        string $pagoId,
+        EstadoPagoReserva $estado,
+        ?ResultadoTransaccionWebpay $resultado = null,
+    ): PagoReserva;
+
+    /**
+     * Marca como expiradas las reservas aprobadas con pago pendiente o
+     * rechazado cuyo plazo ya venció, liberando el día.
+     *
+     * @return Reserva[] Reservas que pasaron a estado expirada.
+     */
+    public function expirarPagosVencidos(string $ahora): array;
 
     /** @return Reserva[] */
     public function reservasActivasDelMes(string $espacioId, string $fechaInicio, string $fechaFin): array;

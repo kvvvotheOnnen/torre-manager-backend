@@ -13,5 +13,7 @@ final readonly class ReservaAprobada
         public string $unidadIdentificador,
         public string $fecha,
         public string $motivo,
+        public ?int $monto = null,
+        public ?string $pagoExpiraEn = null,
     ) {}
 }

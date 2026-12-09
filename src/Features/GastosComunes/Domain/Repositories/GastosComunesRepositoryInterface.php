@@ -10,7 +10,7 @@ use Features\GastosComunes\Domain\Entities\EstadoPagoGastoComun;
 use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
 use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
-use Features\GastosComunes\Domain\Entities\ResultadoTransaccionWebpay;
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
 use Features\GastosComunes\Domain\Entities\UnidadCalculoGastoComun;
 
 interface GastosComunesRepositoryInterface
