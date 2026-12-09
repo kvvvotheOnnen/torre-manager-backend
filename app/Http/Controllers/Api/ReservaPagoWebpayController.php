@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Features\Reservas\Domain\Entities\PagoReserva;
+use App\Http\Responses\PaginaResultadoPagoWebpay;
 use Features\Reservas\Domain\Repositories\ReservasRepositoryInterface;
 use Features\Reservas\Domain\UseCases\CancelarPagoReservaUseCase;
 use Features\Reservas\Domain\UseCases\ConfirmarPagoReservaUseCase;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -55,7 +54,7 @@ HTML;
         ]);
     }
 
-    public function retorno(Request $request): RedirectResponse
+    public function retorno(Request $request): \Illuminate\Http\Response
     {
         $pago = null;
 
@@ -75,25 +74,11 @@ HTML;
             report($exception);
         }
 
-        return redirect()->away($this->urlResultado($pago));
-    }
-
-    private function urlResultado(?PagoReserva $pago): string
-    {
-        $base = (string) config('transbank.frontend_result_url');
-        $parametros = [
-            'origen' => 'reserva',
-            'pago_id' => $pago?->id(),
-            'reserva_id' => $pago?->reservaId(),
-            'estado' => $pago?->estado()->value ?? 'error',
-            'monto' => $pago?->monto(),
-        ];
-
-        $parametros = array_filter(
-            $parametros,
-            static fn (mixed $valor): bool => $valor !== null && $valor !== '',
+        return PaginaResultadoPagoWebpay::crear(
+            origen: 'reservas',
+            estado: $pago?->estado()->value,
+            monto: $pago?->monto(),
+            referencia: $pago?->id(),
         );
-
-        return $base.'?'.http_build_query($parametros);
     }
 }

@@ -63,10 +63,25 @@ gratuita sin pasarela.
   pago iniciado reciente, la liberación se posterga para no cortar el retorno
   de Webpay.
 
+### Retorno de Webpay
+
+- Se agregó `App\Http\Responses\PaginaResultadoPagoWebpay`, que responde HTML
+  desde el backend en vez de redirigir a una ruta del frontend.
+- En pagos aprobados intenta cerrar la pestaña automáticamente y deja un botón
+  de respaldo para volver a la aplicación.
+- En pagos rechazados, cancelados, expirados o con error muestra el mensaje y
+  un enlace de regreso al módulo correspondiente.
+- Aplica tanto a gastos comunes como a reservas.
+- `config/transbank.php` ahora construye las URLs del frontend con hash
+  (`/#/...`) y define rutas de regreso para ambos módulos.
+- Se actualizaron `.env.example`, `deploy/env.staging.example` y
+  `deploy/env.production.example`.
+
 ## Verificación
 
 - `php artisan test --filter=Reservas`: 16 pruebas aprobadas.
 - `php artisan test --filter=GastosComunesPagos`: 7 pruebas aprobadas.
+- `php artisan test --filter=ReservasPagos`: 6 pruebas aprobadas.
 - `php artisan test --filter=FuncionesDashboard`: 5 pruebas aprobadas.
 - `php artisan test --filter=Capacidades`: 8 pruebas aprobadas.
 - `php artisan migrate`: migraciones aplicadas correctamente.
@@ -75,6 +90,10 @@ gratuita sin pasarela.
 
 ## Pendientes
 
+- Actualizar el `.env` real de cada servidor con `FRONTEND_URL`,
+  `TBK_RETURN_URL_RESERVAS`, `TBK_FRONTEND_RESULT_URL`,
+  `FRONTEND_RESERVAS_URL` y `FRONTEND_GASTOS_URL`; los ejemplos ya están
+  versionados.
 - Definir política operativa para reembolsos manuales de reservas pagadas.
 - Evaluar si el conserje debe poder fijar el precio por reserva en una tarea
   posterior; hoy puede aprobar con monto, pero no editar el precio de

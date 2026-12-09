@@ -140,7 +140,10 @@ final class ReservasPagosTest extends TestCase
         $pago = PagoReservaModel::query()->firstOrFail();
         $this->pasarela->resultado = $this->resultado(true, 30000);
         $this->post('/api/pagos/reservas/retorno', ['token_ws' => $pago->token_ws])
-            ->assertRedirect();
+            ->assertOk()
+            ->assertSee('Pago aprobado')
+            ->assertSee('window.close', false)
+            ->assertSee('Volver a la aplicación');
 
         $this->assertDatabaseHas('reservas_pagos', [
             'id' => $pago->getKey(),
@@ -170,7 +173,10 @@ final class ReservasPagosTest extends TestCase
         $this->postJson("/api/reservas/{$reservaId}/pagar", [], $headers)->assertCreated();
         $pago = PagoReservaModel::query()->firstOrFail();
         $this->pasarela->resultado = $this->resultado(false, 30000);
-        $this->post('/api/pagos/reservas/retorno', ['token_ws' => $pago->token_ws])->assertRedirect();
+        $this->post('/api/pagos/reservas/retorno', ['token_ws' => $pago->token_ws])
+            ->assertOk()
+            ->assertSee('Pago rechazado')
+            ->assertSee('Volver a la aplicación');
 
         $this->assertDatabaseHas('reservas', [
             'id' => $reservaId,
