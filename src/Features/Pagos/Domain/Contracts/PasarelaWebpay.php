@@ -1,9 +1,9 @@
 <?php
 
-namespace Features\GastosComunes\Domain\Contracts;
+namespace Features\Pagos\Domain\Contracts;
 
-use Features\GastosComunes\Domain\Entities\ResultadoTransaccionWebpay;
-use Features\GastosComunes\Domain\Entities\TransaccionWebpayIniciada;
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
+use Features\Pagos\Domain\Entities\TransaccionWebpayIniciada;
 
 interface PasarelaWebpay
 {

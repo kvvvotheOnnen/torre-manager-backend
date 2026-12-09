@@ -12,6 +12,7 @@ final class InstalacionExtra
         private readonly string $proyectoId,
         private readonly string $nombre,
         private readonly int $capacidad,
+        private readonly int $precioReferencia,
         private readonly ?string $descripcion,
         private readonly array $atributos,
     ) {}
@@ -34,6 +35,11 @@ final class InstalacionExtra
     public function capacidad(): int
     {
         return $this->capacidad;
+    }
+
+    public function precioReferencia(): int
+    {
+        return $this->precioReferencia;
     }
 
     public function descripcion(): ?string

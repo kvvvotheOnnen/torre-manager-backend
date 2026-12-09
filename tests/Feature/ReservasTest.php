@@ -128,9 +128,11 @@ final class ReservasTest extends TestCase
             ->assertCreated()->json('reserva.id');
 
         Sanctum::actingAs($admin);
-        $this->postJson("/api/reservas/{$aprobada}/aprobar", [], $headers)
+        $this->postJson("/api/reservas/{$aprobada}/aprobar", ['monto' => 30000], $headers)
             ->assertOk()
-            ->assertJsonPath('reserva.estado', 'aprobada');
+            ->assertJsonPath('reserva.estado', 'aprobada')
+            ->assertJsonPath('reserva.monto', 30000)
+            ->assertJsonPath('reserva.estado_pago', 'pendiente');
 
         $this->postJson("/api/reservas/{$rechazada}/rechazar", [
             'motivo' => 'El espacio está reservado para mantenimiento.',
@@ -153,7 +155,7 @@ final class ReservasTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'reservas');
 
-        $this->postJson("/api/reservas/{$aprobada}/aprobar", [], $headers)->assertForbidden();
+        $this->postJson("/api/reservas/{$aprobada}/aprobar", ['monto' => 0], $headers)->assertForbidden();
     }
 
     public function test_residente_cancela_su_reserva_y_no_la_de_otro(): void

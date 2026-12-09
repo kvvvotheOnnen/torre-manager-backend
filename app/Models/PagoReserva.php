@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+final class PagoReserva extends Model
+{
+    protected $table = 'reservas_pagos';
+
+    protected $fillable = [
+        'reserva_id',
+        'proyecto_id',
+        'usuario_id',
+        'buy_order',
+        'session_id',
+        'token_ws',
+        'url_webpay',
+        'monto',
+        'estado',
+        'response_code',
+        'estado_transbank',
+        'authorization_code',
+        'payment_type_code',
+        'installments_number',
+        'card_last4',
+        'vci',
+        'transaccion_en',
+        'pagado_en',
+        'payload',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'monto' => 'integer',
+            'response_code' => 'integer',
+            'installments_number' => 'integer',
+            'transaccion_en' => 'datetime',
+            'pagado_en' => 'datetime',
+            'payload' => 'array',
+        ];
+    }
+
+    public function reserva(): BelongsTo
+    {
+        return $this->belongsTo(Reserva::class, 'reserva_id');
+    }
+
+    public function proyecto(): BelongsTo
+    {
+        return $this->belongsTo(Proyecto::class);
+    }
+
+    public function usuario(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'usuario_id');
+    }
+}

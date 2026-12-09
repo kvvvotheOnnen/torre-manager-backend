@@ -2,7 +2,7 @@
 
 namespace Features\GastosComunes\Domain\UseCases;
 
-use Features\GastosComunes\Domain\Contracts\PasarelaWebpay;
+use Features\Pagos\Domain\Contracts\PasarelaWebpay;
 use Features\GastosComunes\Domain\Entities\EstadoPagoGastoComun;
 use Features\GastosComunes\Domain\Entities\PagoIniciadoGastoComun;
 use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;

@@ -1,0 +1,81 @@
+# 2026-12-09 — Reservas: pago de espacios comunes
+
+- **Fecha:** 2026-12-09
+- **Branch:** `feature/koke/reservas-pago-espacios/2026-12-09`
+- **Módulo:** Reservas de espacios comunes
+
+## Contexto
+
+Se incorporó el cobro de la reserva aprobada por el administrador. El día se
+bloquea al aprobar; el residente recibe el aviso con el monto y debe pagar por
+Webpay dentro de 7 horas. Un pago rechazado permite reintentos hasta el
+vencimiento; al vencer, la reserva se marca como expirada y el día se libera.
+
+Las reservas aprobadas previas al cambio se mantienen como legacy: sin monto,
+sin plazo y sin exigencia de pago. Monto `$0` también se considera reserva
+gratuita sin pasarela.
+
+## Cambios
+
+### Base de datos
+
+- `instalaciones_extra.precio_referencia` (entero CLP, por instalación).
+- `reservas.monto`, `estado_pago`, `pago_expira_en`, `pagado_en` y
+  `precio_referencia` (snapshot al aprobar).
+- Nueva tabla `reservas_pagos` con datos de Transbank, token, monto y estados.
+- Índice único parcial para impedir dos pagos aprobados por reserva.
+
+### Pasarela compartida
+
+- El contrato `PasarelaWebpay`, sus entidades y la implementación
+  `TransbankWebpay` se movieron a `Features\Pagos`.
+- Gastos comunes y reservas comparten el mismo puerto de pago.
+- Se agregó `return_url_reservas` en `config/transbank.php`.
+
+### Reservas
+
+- Se agregó `EstadoReserva::Expirada` y `EstadoPagoReserva`.
+- `AprobarReservaUseCase` recibe el monto: `> 0` inicia plazo de 7 horas;
+  `0` mantiene el flujo sin pago.
+- Nuevos casos de uso: actualizar precio de referencia, iniciar pago,
+  confirmar pago, cancelar pago y expirar pagos vencidos.
+- La cancelación del residente se bloquea cuando la reserva ya está pagada.
+- El pago sólo se confirma si el monto de Transbank coincide con el de la
+  reserva.
+
+### API y seguridad
+
+- `PUT /api/reservas/espacios/{id}/precio-referencia`, protegido con la nueva
+  capacidad `reservas.configurar_precio` (solo administrador).
+- `POST /api/reservas/{id}/pagar`.
+- Rutas públicas de retorno `pagos/reservas/redirigir/{token}` y
+  `pagos/reservas/retorno`.
+- `POST /api/reservas/{id}/aprobar` exige `monto`, aceptando `30000` o
+  `30.000` (normalización en el FormRequest).
+- Respuestas de reserva incluyen monto, estado de pago, vencimiento y
+  `puede_pagar`.
+
+### Notificaciones y expiración
+
+- El aviso de reserva aprobada incluye monto y fecha límite cuando aplica.
+- Nuevos avisos de reserva confirmada y reserva liberada por falta de pago.
+- Comando `reservas:expirar-pagos`, programado cada 5 minutos. Si existe un
+  pago iniciado reciente, la liberación se posterga para no cortar el retorno
+  de Webpay.
+
+## Verificación
+
+- `php artisan test --filter=Reservas`: 16 pruebas aprobadas.
+- `php artisan test --filter=GastosComunesPagos`: 7 pruebas aprobadas.
+- `php artisan test --filter=FuncionesDashboard`: 5 pruebas aprobadas.
+- `php artisan test --filter=Capacidades`: 8 pruebas aprobadas.
+- `php artisan migrate`: migraciones aplicadas correctamente.
+- Suite completa: los fallos observados corresponden a permisos de escritura
+  de archivos en el entorno local, no a este módulo.
+
+## Pendientes
+
+- Definir política operativa para reembolsos manuales de reservas pagadas.
+- Evaluar si el conserje debe poder fijar el precio por reserva en una tarea
+  posterior; hoy puede aprobar con monto, pero no editar el precio de
+  referencia.

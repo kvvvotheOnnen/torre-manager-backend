@@ -36,6 +36,7 @@ final class ProyectoVanguardiaSeeder extends Seeder
         $proyecto->instalacionesExtra()->create([
             'nombre' => 'Quincho',
             'capacidad' => 25,
+            'precio_referencia' => 25000,
             'descripcion' => 'Quincho para arriendo en el edificio',
         ]);
 
