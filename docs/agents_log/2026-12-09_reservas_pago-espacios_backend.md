@@ -79,9 +79,17 @@ gratuita sin pasarela.
 - Las URLs con hash (`#`) se dejaron entre comillas porque phpdotenv
   interpreta `#` como comentario si el valor no está citado.
 
+### Orden de mis reservas
+
+- `ReservasRepository::listarDeUsuario` ahora ordena por `created_at` descendente
+  y luego por `id`, para que la solicitud más reciente aparezca primero en
+  “Mis reservas”.
+- Se agregó una prueba que crea reservas con distintas fechas de creación y
+  verifica el orden devuelto por `/api/reservas/mis-reservas`.
+
 ## Verificación
 
-- `php artisan test --filter=Reservas`: 16 pruebas aprobadas.
+- `php artisan test --filter=Reservas`: 17 pruebas aprobadas.
 - `php artisan test --filter=GastosComunesPagos`: 7 pruebas aprobadas.
 - `php artisan test --filter=ReservasPagos`: 6 pruebas aprobadas.
 - `php artisan test --filter=FuncionesDashboard`: 5 pruebas aprobadas.

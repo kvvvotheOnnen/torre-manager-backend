@@ -158,6 +158,40 @@ final class ReservasTest extends TestCase
         $this->postJson("/api/reservas/{$aprobada}/aprobar", ['monto' => 0], $headers)->assertForbidden();
     }
 
+    public function test_mis_reservas_ordena_por_creacion_mas_reciente(): void
+    {
+        [$proyecto, $unidad, $propietario, $espacio] = $this->estructura();
+        $headers = ['X-Proyecto-Id' => (string) $proyecto->getKey()];
+        $base = [
+            'proyecto_id' => $proyecto->getKey(),
+            'instalacion_extra_id' => $espacio->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $propietario->getKey(),
+            'estado' => EstadoReserva::Pendiente->value,
+        ];
+
+        $antigua = Reserva::factory()->create($base + [
+            'fecha' => now()->addDays(3)->format('Y-m-d'),
+            'created_at' => now()->subDays(2),
+        ]);
+        $media = Reserva::factory()->create($base + [
+            'fecha' => now()->addDays(4)->format('Y-m-d'),
+            'created_at' => now()->subDay(),
+        ]);
+        $reciente = Reserva::factory()->create($base + [
+            'fecha' => now()->addDays(2)->format('Y-m-d'),
+            'created_at' => now()->subHour(),
+        ]);
+
+        Sanctum::actingAs($propietario);
+        $response = $this->getJson('/api/reservas/mis-reservas', $headers)->assertOk();
+
+        $this->assertSame(
+            [(string) $reciente->getKey(), (string) $media->getKey(), (string) $antigua->getKey()],
+            collect($response->json('reservas'))->pluck('id')->all(),
+        );
+    }
+
     public function test_residente_cancela_su_reserva_y_no_la_de_otro(): void
     {
         [$proyecto, $unidad, $propietario, $espacio] = $this->estructura();

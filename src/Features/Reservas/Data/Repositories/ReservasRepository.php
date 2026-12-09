@@ -303,7 +303,7 @@ final class ReservasRepository implements ReservasRepositoryInterface
         return $this->consultaConRelaciones()
             ->where('usuario_id', $usuarioId)
             ->where('proyecto_id', $proyectoId)
-            ->orderByDesc('fecha')
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
             ->map(fn (ReservaModel $model): Reserva => $this->aEntidad($model))
