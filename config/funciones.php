@@ -96,6 +96,16 @@ return [
             'requiere_modulo' => 'gastos_comunes',
         ],
         [
+            'id' => 'gastos_comunes_historial',
+            'titulo' => 'Historial de pagos',
+            'descripcion' => 'Consulta el historial de pagos de gasto común de tus unidades.',
+            'icono' => 'history',
+            'capacidades' => ['gastos.ver_propio'],
+            'ambito' => 'unidad',
+            'ruta' => '/residente/gastos-comunes/historial',
+            'requiere_modulo' => 'gastos_comunes',
+        ],
+        [
             'id' => 'control_acceso_propio',
             'titulo' => 'Mis visitas',
             'descripcion' => 'Visitantes que entraron y accesos de personas de confianza.',
