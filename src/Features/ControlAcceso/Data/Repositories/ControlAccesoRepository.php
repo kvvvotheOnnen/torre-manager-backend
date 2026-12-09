@@ -8,8 +8,8 @@ use App\Models\RegistroVehiculo as RegistroVehiculoModel;
 use App\Models\UnidadAccesoria as UnidadAccesoriaModel;
 use App\Models\Visita as VisitaModel;
 use Features\ControlAcceso\Domain\Entities\ConfiguracionControlAcceso;
-use Features\ControlAcceso\Domain\Entities\EstadoVisita;
 use Features\ControlAcceso\Domain\Entities\Estacionamiento;
+use Features\ControlAcceso\Domain\Entities\EstadoVisita;
 use Features\ControlAcceso\Domain\Entities\OrigenVisita;
 use Features\ControlAcceso\Domain\Entities\RegistroAcceso;
 use Features\ControlAcceso\Domain\Entities\RegistroVehiculo;
@@ -64,6 +64,27 @@ final class ControlAccesoRepository implements ControlAccesoRepositoryInterface
             ->get()
             ->map(fn (VisitaModel $model): Visita => $this->aVisita($model))
             ->all();
+    }
+
+    public function contarVisitasEsperadasParaFecha(string $proyectoId, string $fecha): int
+    {
+        return VisitaModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereDate('fecha', $fecha)
+            ->whereIn('estado', [
+                EstadoVisita::Autorizada->value,
+                EstadoVisita::EnCurso->value,
+            ])
+            ->count();
+    }
+
+    public function contarAccesosAbiertos(string $proyectoId): int
+    {
+        return RegistroAccesoModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('tipo_movimiento', TipoMovimiento::Entrada->value)
+            ->whereDoesntHave('salida')
+            ->count();
     }
 
     public function obtenerVisita(string $id, string $proyectoId): ?Visita

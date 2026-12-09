@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Features\Auth\Domain\Entities\Rol;
 use Features\Dashboard\Domain\Entities\DeudaResidenteDashboard;
+use Features\Dashboard\Domain\Entities\MetricasControlAccesoDashboard;
 use Features\Dashboard\Domain\Entities\MetricasGastosComunesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasOperativasDashboard;
 use Features\Dashboard\Domain\Entities\MetricasRecaudacionDashboard;
@@ -90,6 +91,24 @@ final class DashboardMetricasController extends Controller
             'reservas_pendientes' => $metricas->reservasPendientes(),
             'paquetes_pendientes' => $metricas->paquetesPendientes(),
             'publicaciones_pendientes' => $metricas->publicacionesPendientes(),
+            'publicaciones_disponibles' => $metricas->publicacionesDisponibles(),
+            'solicitudes_residentes_pendientes' => $metricas->solicitudesResidentesPendientes(),
+            'control_acceso' => $this->serializarControlAcceso($metricas->controlAcceso()),
+        ];
+    }
+
+    /**
+     * @return array<string, int>|null
+     */
+    private function serializarControlAcceso(?MetricasControlAccesoDashboard $metricas): ?array
+    {
+        if ($metricas === null) {
+            return null;
+        }
+
+        return [
+            'visitas_esperadas_hoy' => $metricas->visitasEsperadasHoy(),
+            'accesos_abiertos' => $metricas->accesosAbiertos(),
         ];
     }
 

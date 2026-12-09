@@ -16,6 +16,10 @@ interface ControlAccesoRepositoryInterface
     /** @return Visita[] */
     public function listarVisitasPorFecha(string $proyectoId, string $fecha): array;
 
+    public function contarVisitasEsperadasParaFecha(string $proyectoId, string $fecha): int;
+
+    public function contarAccesosAbiertos(string $proyectoId): int;
+
     public function obtenerVisita(string $id, string $proyectoId): ?Visita;
 
     /** @param array<string, mixed> $datos */

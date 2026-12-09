@@ -11,6 +11,9 @@ final class MetricasOperativasDashboard
         private readonly ?int $reservasPendientes,
         private readonly ?int $paquetesPendientes,
         private readonly ?int $publicacionesPendientes,
+        private readonly ?int $publicacionesDisponibles,
+        private readonly ?int $solicitudesResidentesPendientes,
+        private readonly ?MetricasControlAccesoDashboard $controlAcceso,
     ) {}
 
     public function gastosComunes(): ?MetricasGastosComunesDashboard
@@ -41,5 +44,20 @@ final class MetricasOperativasDashboard
     public function publicacionesPendientes(): ?int
     {
         return $this->publicacionesPendientes;
+    }
+
+    public function publicacionesDisponibles(): ?int
+    {
+        return $this->publicacionesDisponibles;
+    }
+
+    public function solicitudesResidentesPendientes(): ?int
+    {
+        return $this->solicitudesResidentesPendientes;
+    }
+
+    public function controlAcceso(): ?MetricasControlAccesoDashboard
+    {
+        return $this->controlAcceso;
     }
 }

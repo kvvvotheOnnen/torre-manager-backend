@@ -11,6 +11,8 @@ interface SolicitudResidenteRepositoryInterface
     /** @return SolicitudResidente[] */
     public function listarPendientes(string $proyectoId): array;
 
+    public function contarPendientes(string $proyectoId): int;
+
     /** @return SolicitudResidente[] */
     public function listarHistorial(string $proyectoId, int $limite = 100): array;
 

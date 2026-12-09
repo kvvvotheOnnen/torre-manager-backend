@@ -8,10 +8,13 @@ use App\Models\Paquete;
 use App\Models\PeriodoGastoComun;
 use App\Models\Proyecto;
 use App\Models\PublicacionMarketplace;
+use App\Models\RegistroAcceso;
 use App\Models\Reserva;
+use App\Models\SolicitudResidente;
 use App\Models\UnidadPrincipal;
 use App\Models\UnidadUsuario;
 use App\Models\User;
+use App\Models\Visita;
 use App\Models\Votacion;
 use App\Models\VotacionOpcion;
 use App\Models\VotacionVoto;
@@ -42,6 +45,11 @@ class DashboardMetricasTest extends TestCase
             'proyecto_id' => $proyecto->getKey(),
             'estado' => 'pendiente',
         ]);
+        PublicacionMarketplace::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'estado' => 'disponible',
+        ]);
+        $this->crearMetricasConserje($proyecto, $unidades);
 
         Sanctum::actingAs($admin);
 
@@ -64,7 +72,11 @@ class DashboardMetricasTest extends TestCase
             ->assertJsonPath('unidades.sin_residentes', 1)
             ->assertJsonPath('reservas_pendientes', 1)
             ->assertJsonPath('paquetes_pendientes', 1)
-            ->assertJsonPath('publicaciones_pendientes', 1);
+            ->assertJsonPath('publicaciones_pendientes', 1)
+            ->assertJsonPath('publicaciones_disponibles', 1)
+            ->assertJsonPath('solicitudes_residentes_pendientes', 1)
+            ->assertJsonPath('control_acceso.visitas_esperadas_hoy', 1)
+            ->assertJsonPath('control_acceso.accesos_abiertos', 1);
     }
 
     public function test_conserje_solo_recibe_metricas_de_sus_modulos(): void
@@ -74,6 +86,15 @@ class DashboardMetricasTest extends TestCase
 
         $this->crearGastos($proyecto, $unidades);
         $this->crearVotaciones($proyecto, $conserje);
+        $this->crearMetricasConserje($proyecto, $unidades);
+        PublicacionMarketplace::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'estado' => 'pendiente',
+        ]);
+        PublicacionMarketplace::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'estado' => 'disponible',
+        ]);
 
         Sanctum::actingAs($conserje);
 
@@ -85,7 +106,11 @@ class DashboardMetricasTest extends TestCase
             ->assertJsonPath('unidades.con_residentes', 1)
             ->assertJsonPath('reservas_pendientes', 0)
             ->assertJsonPath('paquetes_pendientes', 0)
-            ->assertJsonPath('publicaciones_pendientes', 0);
+            ->assertJsonPath('publicaciones_pendientes', 1)
+            ->assertJsonPath('publicaciones_disponibles', 1)
+            ->assertJsonPath('solicitudes_residentes_pendientes', 1)
+            ->assertJsonPath('control_acceso.visitas_esperadas_hoy', 1)
+            ->assertJsonPath('control_acceso.accesos_abiertos', 1);
     }
 
     public function test_modulo_deshabilitado_oculta_su_metrica(): void
@@ -102,6 +127,8 @@ class DashboardMetricasTest extends TestCase
                 'paqueteria',
                 'marketplace',
                 'instalaciones_extra',
+                'solicitudes_residente',
+                'control_acceso',
             ],
         ]);
 
@@ -114,6 +141,9 @@ class DashboardMetricasTest extends TestCase
             ->assertJsonPath('reservas_pendientes', null)
             ->assertJsonPath('paquetes_pendientes', null)
             ->assertJsonPath('publicaciones_pendientes', null)
+            ->assertJsonPath('publicaciones_disponibles', null)
+            ->assertJsonPath('solicitudes_residentes_pendientes', null)
+            ->assertJsonPath('control_acceso', null)
             ->assertJsonPath('unidades.total', 2);
     }
 
@@ -250,6 +280,34 @@ class DashboardMetricasTest extends TestCase
             'fecha_inicio' => $hoy->copy()->subDays(10)->toDateString(),
             'fecha_fin' => $hoy->copy()->subDays(5)->toDateString(),
             'created_by' => $usuario->getKey(),
+        ]);
+    }
+
+    /**
+     * @param  array{0: UnidadPrincipal, 1: UnidadPrincipal}  $unidades
+     */
+    private function crearMetricasConserje(Proyecto $proyecto, array $unidades): void
+    {
+        SolicitudResidente::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidades[0]->getKey(),
+            'tipo_solicitud' => 'propietario',
+            'origen' => 'seeder',
+            'estado' => 'pendiente',
+        ]);
+
+        Visita::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidades[0]->getKey(),
+            'fecha' => now()->timezone('America/Santiago')->toDateString(),
+            'estado' => 'autorizada',
+        ]);
+
+        RegistroAcceso::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidades[0]->getKey(),
+            'tipo_movimiento' => 'entrada',
+            'registro_entrada_id' => null,
         ]);
     }
 

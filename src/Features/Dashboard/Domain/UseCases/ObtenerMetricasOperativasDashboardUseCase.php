@@ -3,8 +3,11 @@
 namespace Features\Dashboard\Domain\UseCases;
 
 use Features\Acceso\Domain\Repositories\VinculoUnidadRepositoryInterface;
+use Features\ControlAcceso\Domain\Repositories\ControlAccesoRepositoryInterface;
+use Features\ControlAcceso\Domain\Services\VigenciaVisitaService;
 use Features\Dashboard\Domain\Contracts\AutorizadorCapacidades;
 use Features\Dashboard\Domain\Contracts\VerificadorModulo;
+use Features\Dashboard\Domain\Entities\MetricasControlAccesoDashboard;
 use Features\Dashboard\Domain\Entities\MetricasGastosComunesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasOperativasDashboard;
 use Features\Dashboard\Domain\Entities\MetricasRecaudacionDashboard;
@@ -15,6 +18,7 @@ use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
 use Features\Marketplace\Domain\Repositories\MarketplaceRepositoryInterface;
 use Features\Paqueteria\Domain\Repositories\PaqueteriaRepositoryInterface;
 use Features\Reservas\Domain\Repositories\ReservasRepositoryInterface;
+use Features\SolicitudesResidente\Domain\Repositories\SolicitudResidenteRepositoryInterface;
 use Features\Votaciones\Domain\Repositories\VotacionesRepositoryInterface;
 
 final class ObtenerMetricasOperativasDashboardUseCase
@@ -29,6 +33,9 @@ final class ObtenerMetricasOperativasDashboardUseCase
         private readonly ReservasRepositoryInterface $reservas,
         private readonly PaqueteriaRepositoryInterface $paqueteria,
         private readonly MarketplaceRepositoryInterface $marketplace,
+        private readonly SolicitudResidenteRepositoryInterface $solicitudesResidente,
+        private readonly ControlAccesoRepositoryInterface $controlAcceso,
+        private readonly VigenciaVisitaService $vigencias,
     ) {}
 
     public function execute(string $usuarioId, string $proyectoId): MetricasOperativasDashboard
@@ -103,6 +110,34 @@ final class ObtenerMetricasOperativasDashboardUseCase
             'marketplace',
         ) ? $this->marketplace->contarPendientes($proyectoActivoId) : null;
 
+        $publicacionesDisponibles = $this->puedeVer(
+            $usuarioId,
+            $proyectoActivoId,
+            'marketplace.ver',
+            'marketplace',
+        ) ? $this->marketplace->contarDisponibles($proyectoActivoId) : null;
+
+        $solicitudesResidentesPendientes = $this->puedeVer(
+            $usuarioId,
+            $proyectoActivoId,
+            'residentes.gestionar',
+            'solicitudes_residente',
+        ) ? $this->solicitudesResidente->contarPendientes($proyectoActivoId) : null;
+
+        $controlAcceso = null;
+        if ($this->puedeVer($usuarioId, $proyectoActivoId, 'control_acceso.bitacora', 'control_acceso')) {
+            $configuracion = $this->controlAcceso->obtenerConfiguracion($proyectoActivoId);
+            $hoy = $this->vigencias->hoy($configuracion);
+
+            $controlAcceso = new MetricasControlAccesoDashboard(
+                visitasEsperadasHoy: $this->controlAcceso->contarVisitasEsperadasParaFecha(
+                    $proyectoActivoId,
+                    $hoy,
+                ),
+                accesosAbiertos: $this->controlAcceso->contarAccesosAbiertos($proyectoActivoId),
+            );
+        }
+
         return new MetricasOperativasDashboard(
             gastosComunes: $gastosComunes,
             votaciones: $votaciones,
@@ -110,6 +145,9 @@ final class ObtenerMetricasOperativasDashboardUseCase
             reservasPendientes: $reservasPendientes,
             paquetesPendientes: $paquetesPendientes,
             publicacionesPendientes: $publicacionesPendientes,
+            publicacionesDisponibles: $publicacionesDisponibles,
+            solicitudesResidentesPendientes: $solicitudesResidentesPendientes,
+            controlAcceso: $controlAcceso,
         );
     }
 
