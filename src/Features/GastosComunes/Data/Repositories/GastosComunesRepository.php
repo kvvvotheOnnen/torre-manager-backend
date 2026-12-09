@@ -25,7 +25,7 @@ use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoMetricaGastoComun;
 use Features\GastosComunes\Domain\Entities\PuntoRecaudacionGastoComun;
-use Features\GastosComunes\Domain\Entities\ResultadoTransaccionWebpay;
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
 use Features\GastosComunes\Domain\Entities\ResumenAlicuotas;
 use Features\GastosComunes\Domain\Entities\TarifaClasificacionGastoComun;
 use Features\GastosComunes\Domain\Entities\UnidadCalculoGastoComun;
@@ -729,6 +729,8 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             totalMes: (int) $boleta->total_mes,
             totalAPagar: (int) $boleta->total_a_pagar,
             estado: EstadoBoletaGastoComun::tryFrom((string) $boleta->estado) ?? EstadoBoletaGastoComun::Pendiente,
+            fechaGeneracion: $boleta->periodo?->generado_at?->toDateString()
+                ?? $boleta->created_at?->toDateString(),
         );
     }
 

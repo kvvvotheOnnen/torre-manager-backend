@@ -49,6 +49,8 @@ interface MarketplaceRepositoryInterface
 
     public function contarPendientes(string $proyectoId): int;
 
+    public function contarDisponibles(string $proyectoId): int;
+
     public function obtener(string $id, string $proyectoId): PublicacionMarketplace;
 
     /**

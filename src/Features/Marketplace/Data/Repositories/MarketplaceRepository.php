@@ -141,6 +141,14 @@ final class MarketplaceRepository implements MarketplaceRepositoryInterface
             ->count();
     }
 
+    public function contarDisponibles(string $proyectoId): int
+    {
+        return PublicacionModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('estado', EstadoPublicacion::Disponible->value)
+            ->count();
+    }
+
     public function obtener(string $id, string $proyectoId): PublicacionMarketplace
     {
         return $this->aEntidad($this->buscarModelo($id, $proyectoId));

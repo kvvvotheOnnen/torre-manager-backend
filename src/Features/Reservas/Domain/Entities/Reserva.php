@@ -20,6 +20,11 @@ final class Reserva
         private readonly bool $aceptaTerminos,
         private readonly string $terminosVersion,
         private readonly EstadoReserva $estado,
+        private readonly ?int $monto,
+        private readonly ?EstadoPagoReserva $estadoPago,
+        private readonly ?string $pagoExpiraEn,
+        private readonly ?string $pagadoEn,
+        private readonly ?int $precioReferencia,
         private readonly ?string $motivoRechazo,
         private readonly ?string $decididoPorNombre,
         private readonly ?string $decididoEn,
@@ -99,6 +104,54 @@ final class Reserva
     public function estado(): EstadoReserva
     {
         return $this->estado;
+    }
+
+    public function monto(): ?int
+    {
+        return $this->monto;
+    }
+
+    public function estadoPago(): ?EstadoPagoReserva
+    {
+        return $this->estadoPago;
+    }
+
+    public function pagoExpiraEn(): ?string
+    {
+        return $this->pagoExpiraEn;
+    }
+
+    public function pagadoEn(): ?string
+    {
+        return $this->pagadoEn;
+    }
+
+    public function precioReferencia(): ?int
+    {
+        return $this->precioReferencia;
+    }
+
+    public function requierePago(): bool
+    {
+        return ($this->monto ?? 0) > 0;
+    }
+
+    public function estaPagada(): bool
+    {
+        return $this->estadoPago === EstadoPagoReserva::Aprobado;
+    }
+
+    public function puedePagar(): bool
+    {
+        return $this->estado === EstadoReserva::Aprobada
+            && $this->requierePago()
+            && ! $this->estaPagada()
+            && ($this->estadoPago?->permitePago() ?? false);
+    }
+
+    public function pagoVencido(string $ahora): bool
+    {
+        return $this->pagoExpiraEn !== null && $this->pagoExpiraEn <= $ahora;
     }
 
     public function motivoRechazo(): ?string

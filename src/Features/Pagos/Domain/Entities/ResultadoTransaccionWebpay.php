@@ -1,6 +1,6 @@
 <?php
 
-namespace Features\GastosComunes\Domain\Entities;
+namespace Features\Pagos\Domain\Entities;
 
 final class ResultadoTransaccionWebpay
 {

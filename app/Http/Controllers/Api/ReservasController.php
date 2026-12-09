@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Reservas\ActualizarPrecioReferenciaRequest;
+use App\Http\Requests\Reservas\AprobarReservaRequest;
 use App\Http\Requests\Reservas\CalendarioReservaRequest;
 use App\Http\Requests\Reservas\RechazarReservaRequest;
 use App\Http\Requests\Reservas\StoreReservaRequest;
 use Features\Dashboard\Domain\Contracts\AutorizadorCapacidades;
+use Features\Pagos\Domain\Exceptions\PasarelaWebpayNoConfiguradaException;
 use Features\Reservas\Domain\Entities\CalendarioEspacio;
 use Features\Reservas\Domain\Entities\DiaCalendario;
 use Features\Reservas\Domain\Entities\EspacioReservable;
@@ -16,12 +19,15 @@ use Features\Reservas\Domain\Entities\TerminosReserva;
 use Features\Reservas\Domain\Entities\UnidadReservable;
 use Features\Reservas\Domain\Exceptions\AccionReservaNoPermitidaException;
 use Features\Reservas\Domain\Exceptions\EspacioNoEncontradoException;
+use Features\Reservas\Domain\Exceptions\PagoReservaInvalidoException;
 use Features\Reservas\Domain\Exceptions\ReservaInvalidaException;
 use Features\Reservas\Domain\Exceptions\ReservaNoDisponibleException;
 use Features\Reservas\Domain\Exceptions\ReservaNoEncontradaException;
+use Features\Reservas\Domain\UseCases\ActualizarPrecioReferenciaEspacioUseCase;
 use Features\Reservas\Domain\UseCases\AprobarReservaUseCase;
 use Features\Reservas\Domain\UseCases\CancelarReservaUseCase;
 use Features\Reservas\Domain\UseCases\CrearReservaUseCase;
+use Features\Reservas\Domain\UseCases\IniciarPagoReservaUseCase;
 use Features\Reservas\Domain\UseCases\ListarEspaciosReservablesUseCase;
 use Features\Reservas\Domain\UseCases\ListarMisReservasUseCase;
 use Features\Reservas\Domain\UseCases\ListarReservasUseCase;
@@ -45,6 +51,8 @@ final class ReservasController extends Controller
         private readonly AprobarReservaUseCase $aprobar,
         private readonly RechazarReservaUseCase $rechazar,
         private readonly CancelarReservaUseCase $cancelar,
+        private readonly ActualizarPrecioReferenciaEspacioUseCase $precioReferencia,
+        private readonly IniciarPagoReservaUseCase $iniciarPago,
         private readonly AutorizadorCapacidades $autorizador,
     ) {}
 
@@ -89,6 +97,60 @@ final class ReservasController extends Controller
             'version' => TerminosReserva::VERSION,
             'texto' => TerminosReserva::texto(),
         ]);
+    }
+
+    public function actualizarPrecioReferencia(
+        ActualizarPrecioReferenciaRequest $request,
+        string $id,
+    ): JsonResponse {
+        $proyectoId = $this->proyectoId($request);
+
+        if ($proyectoId === null) {
+            return $this->proyectoSinEncontrar();
+        }
+
+        try {
+            $espacio = $this->precioReferencia->execute(
+                espacioId: $id,
+                proyectoId: $proyectoId,
+                precioReferencia: (int) $request->validated('precio_referencia'),
+            );
+        } catch (Throwable $exception) {
+            return $this->respuestaError($exception) ?? throw $exception;
+        }
+
+        return response()->json([
+            'espacio' => $this->serializarEspacio($espacio),
+        ]);
+    }
+
+    public function pagar(Request $request, string $id): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+
+        if ($proyectoId === null) {
+            return $this->proyectoSinEncontrar();
+        }
+
+        try {
+            $pago = $this->iniciarPago->execute(
+                $id,
+                $proyectoId,
+                $this->usuarioId($request),
+            );
+        } catch (PagoReservaInvalidoException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        } catch (PasarelaWebpayNoConfiguradaException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 503);
+        } catch (Throwable $exception) {
+            return $this->respuestaError($exception) ?? throw $exception;
+        }
+
+        return response()->json([
+            'pago_id' => $pago->pagoId(),
+            'redirect_url' => url('/api/pagos/reservas/redirigir/'.$pago->token()),
+            'monto' => $pago->monto(),
+        ], 201);
     }
 
     public function calendario(CalendarioReservaRequest $request, string $id): JsonResponse
@@ -193,7 +255,7 @@ final class ReservasController extends Controller
         ]);
     }
 
-    public function aprobar(Request $request, string $id): JsonResponse
+    public function aprobar(AprobarReservaRequest $request, string $id): JsonResponse
     {
         $proyectoId = $this->proyectoId($request);
 
@@ -202,7 +264,12 @@ final class ReservasController extends Controller
         }
 
         try {
-            $reserva = $this->aprobar->execute($id, $proyectoId, $this->usuarioId($request));
+            $reserva = $this->aprobar->execute(
+                $id,
+                $proyectoId,
+                $this->usuarioId($request),
+                (int) $request->validated('monto'),
+            );
         } catch (Throwable $exception) {
             return $this->respuestaError($exception) ?? throw $exception;
         }
@@ -262,6 +329,7 @@ final class ReservasController extends Controller
             $exception instanceof ReservaNoEncontradaException => 404,
             $exception instanceof AccionReservaNoPermitidaException => 403,
             $exception instanceof ReservaNoDisponibleException => 409,
+            $exception instanceof PagoReservaInvalidoException,
             $exception instanceof ReservaInvalidaException => 422,
             default => null,
         };
@@ -318,6 +386,7 @@ final class ReservasController extends Controller
             'nombre' => $espacio->nombre(),
             'descripcion' => $espacio->descripcion(),
             'capacidad' => $espacio->capacidad(),
+            'precio_referencia' => $espacio->precioReferencia(),
             'reservable' => $espacio->reservable(),
             'requiere_aprobacion' => $espacio->requiereAprobacion(),
             'dias_anticipacion' => $espacio->diasAnticipacion(),
@@ -359,12 +428,24 @@ final class ReservasController extends Controller
             'nombre_responsable' => $reserva->nombreResponsable(),
             'estado' => $reserva->estado()->value,
             'estado_etiqueta' => $reserva->estado()->etiqueta(),
+            'monto' => $reserva->monto(),
+            'estado_pago' => $reserva->estadoPago()?->value,
+            'estado_pago_etiqueta' => $reserva->estadoPago()?->etiqueta(),
+            'pago_expira_en' => $reserva->pagoExpiraEn(),
+            'pagado_en' => $reserva->pagadoEn(),
+            'precio_referencia' => $reserva->precioReferencia(),
             'motivo_rechazo' => $reserva->motivoRechazo(),
             'decidido_por_nombre' => $reserva->decididoPorNombre(),
             'decidido_en' => $reserva->decididoEn(),
             'creado_en' => $reserva->creadoEn(),
             'es_propia' => $esPropia,
-            'puede_cancelar' => $esPropia && $reserva->estado()->estaActiva() && $futura,
+            'puede_pagar' => $esPropia
+                && $reserva->puedePagar()
+                && ! $reserva->pagoVencido(now()->toIso8601String()),
+            'puede_cancelar' => $esPropia
+                && $reserva->estado()->estaActiva()
+                && ! $reserva->estaPagada()
+                && $futura,
         ];
     }
 }

@@ -9,9 +9,9 @@ use App\Models\Proyecto;
 use App\Models\UnidadPrincipal;
 use App\Models\UnidadUsuario;
 use App\Models\User;
-use Features\GastosComunes\Domain\Contracts\PasarelaWebpay;
-use Features\GastosComunes\Domain\Entities\ResultadoTransaccionWebpay;
-use Features\GastosComunes\Domain\Entities\TransaccionWebpayIniciada;
+use Features\Pagos\Domain\Contracts\PasarelaWebpay;
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
+use Features\Pagos\Domain\Entities\TransaccionWebpayIniciada;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Laravel\Sanctum\Sanctum;
@@ -126,8 +126,10 @@ class GastosComunesPagosTest extends TestCase
             'token_ws' => $pago->token_ws,
         ]);
 
-        $response->assertRedirect();
-        $this->assertStringContainsString('estado=aprobado', (string) $response->headers->get('Location'));
+        $response->assertOk()
+            ->assertSee('Pago aprobado')
+            ->assertSee('window.close', false)
+            ->assertSee('Volver a la aplicación');
         $this->assertDatabaseHas('gastos_comunes_pagos', [
             'id' => $pago->getKey(),
             'estado' => 'aprobado',
@@ -162,8 +164,9 @@ class GastosComunesPagosTest extends TestCase
             'token_ws' => $pago->token_ws,
         ]);
 
-        $response->assertRedirect();
-        $this->assertStringContainsString('estado=rechazado', (string) $response->headers->get('Location'));
+        $response->assertOk()
+            ->assertSee('Pago rechazado')
+            ->assertSee('Volver a la aplicación');
         $this->assertDatabaseHas('gastos_comunes_pagos', [
             'id' => $pago->getKey(),
             'estado' => 'rechazado',
@@ -195,8 +198,9 @@ class GastosComunesPagosTest extends TestCase
             'TBK_TOKEN' => $pago->token_ws,
         ]);
 
-        $response->assertRedirect();
-        $this->assertStringContainsString('estado=cancelado', (string) $response->headers->get('Location'));
+        $response->assertOk()
+            ->assertSee('Pago cancelado')
+            ->assertSee('Volver a la aplicación');
         $this->assertDatabaseHas('gastos_comunes_pagos', [
             'id' => $pago->getKey(),
             'estado' => 'cancelado',

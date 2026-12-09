@@ -18,6 +18,8 @@ interface PaqueteriaRepositoryInterface
      */
     public function listar(string $usuarioId, string $rol, ?string $proyectoId = null): array;
 
+    public function contarPendientes(string $proyectoId): int;
+
     public function marcarRetirado(string $paqueteId, string $retiradoPorNombre): Paquete;
 
     /**

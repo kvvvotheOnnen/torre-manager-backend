@@ -2,6 +2,7 @@
 
 namespace Features\Acceso\Domain\Repositories;
 
+use Features\Acceso\Domain\Entities\ResumenUnidadesActivas;
 use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Acceso\Domain\Entities\UnidadConOcupantesActivos;
 use Features\Acceso\Domain\Entities\UnidadContexto;
@@ -67,6 +68,8 @@ interface VinculoUnidadRepositoryInterface
      * @return UnidadContexto[]
      */
     public function contextosDeUnidades(?array $proyectoIds = null): array;
+
+    public function obtenerResumenUnidadesActivas(string $proyectoId): ResumenUnidadesActivas;
 
     /**
      * Vínculos de ocupación activos de todas las unidades del proyecto.

@@ -102,7 +102,7 @@ class SeederVanguardiaTest extends TestCase
             'unidad_principal_id' => $unidad804,
         ]);
 
-        $this->assertSame(8, User::query()->count());
+        $this->assertSame(9, User::query()->count());
         $this->assertSame(5, SolicitudResidente::query()->count());
         $this->assertSame(3, SolicitudResidente::query()->where('estado', 'pendiente')->count());
         $this->assertSame(1, SolicitudResidente::query()->where('estado', 'aprobada')->count());
@@ -123,6 +123,11 @@ class SeederVanguardiaTest extends TestCase
             'proyecto_id' => $proyecto->getKey(),
         ]);
         $this->assertDatabaseHas('usuarios', [
+            'email' => 'residente2@torremanager.test',
+            'rol' => 'residente',
+            'proyecto_id' => $proyecto->getKey(),
+        ]);
+        $this->assertDatabaseHas('usuarios', [
             'email' => 'conserje@torremanager.test',
             'rol' => 'conserje',
             'proyecto_id' => $proyecto->getKey(),
@@ -133,7 +138,7 @@ class SeederVanguardiaTest extends TestCase
             'proyecto_id' => $proyecto->getKey(),
         ]);
 
-        $this->assertSame(4, ProyectoUsuario::query()->where('proyecto_id', $proyecto->getKey())->count());
+        $this->assertSame(5, ProyectoUsuario::query()->where('proyecto_id', $proyecto->getKey())->count());
         foreach (['administrador', 'residente', 'conserje', 'propietario'] as $rol) {
             $this->assertDatabaseHas('proyecto_usuario', [
                 'proyecto_id' => $proyecto->getKey(),
@@ -171,7 +176,7 @@ class SeederVanguardiaTest extends TestCase
             ->where('identificador', 'Unidad-802')
             ->value('id');
 
-        $this->assertSame(3, UnidadUsuario::query()->count());
+        $this->assertSame(4, UnidadUsuario::query()->count());
         $this->assertDatabaseHas('unidad_usuario', [
             'unidad_principal_id' => $unidad801,
             'usuario_id' => $propietario->getKey(),
@@ -188,6 +193,24 @@ class SeederVanguardiaTest extends TestCase
             'unidad_principal_id' => $unidad802,
             'usuario_id' => $propietario->getKey(),
             'tipo_vinculo' => 'propietario',
+            'es_actual' => true,
+        ]);
+
+        $unidad805 = UnidadPrincipal::query()
+            ->whereHas(
+                'agrupacion',
+                fn ($query) => $query->where('proyecto_id', $proyecto->getKey()),
+            )
+            ->where('identificador', 'Unidad-805')
+            ->value('id');
+        $residente2 = User::query()
+            ->where('email', 'residente2@torremanager.test')
+            ->firstOrFail();
+
+        $this->assertDatabaseHas('unidad_usuario', [
+            'unidad_principal_id' => $unidad805,
+            'usuario_id' => $residente2->getKey(),
+            'tipo_vinculo' => 'arrendatario',
             'es_actual' => true,
         ]);
         $this->assertDatabaseHas('unidades_principales', [

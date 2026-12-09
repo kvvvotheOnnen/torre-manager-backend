@@ -61,6 +61,7 @@ return [
         'instalaciones_extra' => [
             'reservas.solicitar',
             'reservas.gestionar',
+            'reservas.configurar_precio',
         ],
         'gastos_comunes' => [
             'gastos.ver_propio',

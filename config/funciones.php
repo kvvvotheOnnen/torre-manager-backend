@@ -61,7 +61,10 @@ return [
             'descripcion' => 'Reserva quincho, piscina y otras instalaciones del recinto.',
             'icono' => 'event',
             'capacidades' => ['reservas.solicitar'],
-            'acciones' => ['gestionar' => 'reservas.gestionar'],
+            'acciones' => [
+                'gestionar' => 'reservas.gestionar',
+                'configurar_precio' => 'reservas.configurar_precio',
+            ],
             'ambito' => 'proyecto',
             'ruta' => '/reservas',
             'requiere_modulo' => 'instalaciones_extra',
@@ -72,7 +75,10 @@ return [
             'descripcion' => 'Aprueba, rechaza y administra las reservas de espacios comunes.',
             'icono' => 'event',
             'capacidades' => ['reservas.gestionar'],
-            'acciones' => ['gestionar' => 'reservas.gestionar'],
+            'acciones' => [
+                'gestionar' => 'reservas.gestionar',
+                'configurar_precio' => 'reservas.configurar_precio',
+            ],
             'ambito' => 'proyecto',
             'ruta' => '/reservas',
             'requiere_modulo' => 'instalaciones_extra',

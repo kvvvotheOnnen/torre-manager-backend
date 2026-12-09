@@ -3,13 +3,19 @@
 namespace Features\Reservas\Data\Repositories;
 
 use App\Models\InstalacionExtra as InstalacionExtraModel;
+use App\Models\PagoReserva as PagoReservaModel;
 use App\Models\Reserva as ReservaModel;
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
 use Features\Reservas\Domain\Entities\EspacioReservable;
+use Features\Reservas\Domain\Entities\EstadoPagoReserva;
 use Features\Reservas\Domain\Entities\EstadoReserva;
+use Features\Reservas\Domain\Entities\PagoReserva;
 use Features\Reservas\Domain\Entities\Reserva;
 use Features\Reservas\Domain\Exceptions\EspacioNoEncontradoException;
+use Features\Reservas\Domain\Exceptions\PagoReservaInvalidoException;
 use Features\Reservas\Domain\Exceptions\ReservaNoEncontradaException;
 use Features\Reservas\Domain\Repositories\ReservasRepositoryInterface;
+use Illuminate\Support\Facades\DB;
 
 final class ReservasRepository implements ReservasRepositoryInterface
 {
@@ -42,6 +48,205 @@ final class ReservasRepository implements ReservasRepositoryInterface
         }
 
         return $this->aEspacio($espacio);
+    }
+
+    public function actualizarPrecioReferencia(
+        string $espacioId,
+        string $proyectoId,
+        int $precioReferencia,
+    ): EspacioReservable {
+        $espacio = InstalacionExtraModel::query()
+            ->whereKey($espacioId)
+            ->where('proyecto_id', $proyectoId)
+            ->first();
+
+        if ($espacio === null) {
+            throw EspacioNoEncontradoException::porqueNoExiste();
+        }
+
+        $espacio->update(['precio_referencia' => $precioReferencia]);
+
+        return $this->aEspacio($espacio->refresh());
+    }
+
+    public function obtenerReservaPagable(
+        string $id,
+        string $proyectoId,
+        string $usuarioId,
+    ): Reserva {
+        $reserva = $this->consultaConRelaciones()
+            ->whereKey($id)
+            ->where('proyecto_id', $proyectoId)
+            ->where('usuario_id', $usuarioId)
+            ->first();
+
+        if ($reserva === null) {
+            throw ReservaNoEncontradaException::porqueNoExiste();
+        }
+
+        $entidad = $this->aEntidad($reserva);
+
+        if (! $entidad->puedePagar() || $entidad->pagoVencido(now()->toIso8601String())) {
+            throw PagoReservaInvalidoException::porqueReservaNoPagable();
+        }
+
+        return $entidad;
+    }
+
+    public function crearPagoIniciado(
+        string $reservaId,
+        string $proyectoId,
+        string $usuarioId,
+        string $buyOrder,
+        string $sessionId,
+        int $monto,
+    ): PagoReserva {
+        $pago = PagoReservaModel::query()->create([
+            'reserva_id' => $reservaId,
+            'proyecto_id' => $proyectoId,
+            'usuario_id' => $usuarioId,
+            'buy_order' => $buyOrder,
+            'session_id' => $sessionId,
+            'monto' => $monto,
+            'estado' => EstadoPagoReserva::Iniciado->value,
+        ]);
+
+        return $this->aPago($pago);
+    }
+
+    public function actualizarPagoToken(string $pagoId, string $token, string $urlWebpay): void
+    {
+        PagoReservaModel::query()
+            ->whereKey($pagoId)
+            ->update([
+                'token_ws' => $token,
+                'url_webpay' => $urlWebpay,
+            ]);
+    }
+
+    public function obtenerPagoPorToken(string $token): ?PagoReserva
+    {
+        $pago = PagoReservaModel::query()
+            ->where('token_ws', $token)
+            ->first();
+
+        return $pago !== null ? $this->aPago($pago) : null;
+    }
+
+    public function obtenerUrlWebpayPorToken(string $token): ?string
+    {
+        $url = PagoReservaModel::query()
+            ->where('token_ws', $token)
+            ->value('url_webpay');
+
+        return $url !== null ? (string) $url : null;
+    }
+
+    public function marcarPagoAprobado(
+        string $pagoId,
+        ResultadoTransaccionWebpay $resultado,
+    ): PagoReserva {
+        DB::transaction(function () use ($pagoId, $resultado): void {
+            $pago = PagoReservaModel::query()->whereKey($pagoId)->lockForUpdate()->first();
+
+            if ($pago === null) {
+                throw PagoReservaInvalidoException::porquePagoNoEncontrado();
+            }
+
+            if ($pago->estado === EstadoPagoReserva::Aprobado->value) {
+                return;
+            }
+
+            $pago->fill([
+                'estado' => EstadoPagoReserva::Aprobado->value,
+                'response_code' => $resultado->responseCode(),
+                'estado_transbank' => $resultado->estadoTransbank(),
+                'authorization_code' => $resultado->authorizationCode(),
+                'payment_type_code' => $resultado->paymentTypeCode(),
+                'installments_number' => $resultado->installmentsNumber(),
+                'card_last4' => $resultado->cardLast4(),
+                'vci' => $resultado->vci(),
+                'transaccion_en' => $resultado->transaccionEn(),
+                'pagado_en' => now(),
+                'payload' => $resultado->payload(),
+            ]);
+            $pago->save();
+
+            ReservaModel::query()
+                ->whereKey($pago->reserva_id)
+                ->update([
+                    'estado_pago' => EstadoPagoReserva::Aprobado->value,
+                    'pagado_en' => now(),
+                ]);
+        });
+
+        return $this->aPago(PagoReservaModel::query()->findOrFail($pagoId));
+    }
+
+    public function marcarPagoFallido(
+        string $pagoId,
+        EstadoPagoReserva $estado,
+        ?ResultadoTransaccionWebpay $resultado = null,
+    ): PagoReserva {
+        $pago = PagoReservaModel::query()->findOrFail($pagoId);
+
+        $pago->fill([
+            'estado' => $estado->value,
+            'response_code' => $resultado?->responseCode(),
+            'estado_transbank' => $resultado?->estadoTransbank(),
+            'authorization_code' => $resultado?->authorizationCode(),
+            'payment_type_code' => $resultado?->paymentTypeCode(),
+            'installments_number' => $resultado?->installmentsNumber(),
+            'card_last4' => $resultado?->cardLast4(),
+            'vci' => $resultado?->vci(),
+            'transaccion_en' => $resultado?->transaccionEn(),
+            'payload' => $resultado?->payload(),
+        ]);
+        $pago->save();
+
+        if ($estado === EstadoPagoReserva::Rechazado) {
+            ReservaModel::query()
+                ->whereKey($pago->reserva_id)
+                ->update(['estado_pago' => EstadoPagoReserva::Rechazado->value]);
+        }
+
+        return $this->aPago($pago);
+    }
+
+    public function expirarPagosVencidos(string $ahora): array
+    {
+        $reservas = $this->consultaConRelaciones()
+            ->where('estado', EstadoReserva::Aprobada->value)
+            ->whereIn('estado_pago', [
+                EstadoPagoReserva::Pendiente->value,
+                EstadoPagoReserva::Rechazado->value,
+            ])
+            ->whereNotNull('pago_expira_en')
+            ->where('pago_expira_en', '<=', $ahora)
+            ->get();
+
+        $expiradas = [];
+
+        foreach ($reservas as $reserva) {
+            $pagoIniciadoReciente = PagoReservaModel::query()
+                ->where('reserva_id', $reserva->getKey())
+                ->where('estado', EstadoPagoReserva::Iniciado->value)
+                ->where('created_at', '>=', now()->subMinutes(30))
+                ->exists();
+
+            if ($pagoIniciadoReciente) {
+                continue;
+            }
+
+            $reserva->update([
+                'estado' => EstadoReserva::Expirada->value,
+                'estado_pago' => EstadoPagoReserva::Expirado->value,
+            ]);
+
+            $expiradas[] = $this->aEntidad($reserva->refresh());
+        }
+
+        return $expiradas;
     }
 
     public function reservasActivasDelMes(string $espacioId, string $fechaInicio, string $fechaFin): array
@@ -98,11 +303,19 @@ final class ReservasRepository implements ReservasRepositoryInterface
         return $this->consultaConRelaciones()
             ->where('usuario_id', $usuarioId)
             ->where('proyecto_id', $proyectoId)
-            ->orderByDesc('fecha')
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
             ->map(fn (ReservaModel $model): Reserva => $this->aEntidad($model))
             ->all();
+    }
+
+    public function contarPendientes(string $proyectoId): int
+    {
+        return ReservaModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('estado', EstadoReserva::Pendiente->value)
+            ->count();
     }
 
     public function obtener(string $id, string $proyectoId): Reserva
@@ -194,6 +407,7 @@ final class ReservasRepository implements ReservasRepositoryInterface
             nombre: (string) $model->nombre,
             descripcion: $model->descripcion,
             capacidad: (int) $model->capacidad,
+            precioReferencia: (int) ($model->precio_referencia ?? 0),
             reservable: (bool) $model->reservable,
             requiereAprobacion: (bool) $model->requiere_aprobacion,
             diasAnticipacion: (int) $model->dias_anticipacion,
@@ -220,10 +434,39 @@ final class ReservasRepository implements ReservasRepositoryInterface
             aceptaTerminos: (bool) $model->acepta_terminos,
             terminosVersion: (string) $model->terminos_version,
             estado: EstadoReserva::tryFrom((string) $model->estado) ?? EstadoReserva::Pendiente,
+            monto: $model->monto !== null ? (int) $model->monto : null,
+            estadoPago: $model->estado_pago !== null
+                ? EstadoPagoReserva::tryFrom((string) $model->estado_pago)
+                : null,
+            pagoExpiraEn: $model->pago_expira_en?->toIso8601String(),
+            pagadoEn: $model->pagado_en?->toIso8601String(),
+            precioReferencia: $model->precio_referencia !== null ? (int) $model->precio_referencia : null,
             motivoRechazo: $model->motivo_rechazo,
             decididoPorNombre: $model->decididoPor?->nombre,
             decididoEn: $model->decidido_en?->toIso8601String(),
             creadoEn: $model->created_at?->toIso8601String(),
+        );
+    }
+
+    private function aPago(PagoReservaModel $model): PagoReserva
+    {
+        return new PagoReserva(
+            id: (string) $model->getKey(),
+            reservaId: (string) $model->reserva_id,
+            proyectoId: (string) $model->proyecto_id,
+            usuarioId: $model->usuario_id !== null ? (string) $model->usuario_id : null,
+            monto: (int) $model->monto,
+            estado: EstadoPagoReserva::tryFrom((string) $model->estado) ?? EstadoPagoReserva::Iniciado,
+            responseCode: $model->response_code !== null ? (int) $model->response_code : null,
+            estadoTransbank: $model->estado_transbank,
+            authorizationCode: $model->authorization_code,
+            paymentTypeCode: $model->payment_type_code,
+            installmentsNumber: $model->installments_number !== null ? (int) $model->installments_number : null,
+            cardLast4: $model->card_last4,
+            vci: $model->vci,
+            transaccionEn: $model->transaccion_en?->toIso8601String(),
+            pagadoEn: $model->pagado_en?->toIso8601String(),
+            creadoEn: (string) $model->created_at?->toIso8601String(),
         );
     }
 }

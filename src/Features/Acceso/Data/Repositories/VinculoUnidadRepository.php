@@ -4,6 +4,7 @@ namespace Features\Acceso\Data\Repositories;
 
 use App\Models\UnidadPrincipal;
 use App\Models\UnidadUsuario;
+use Features\Acceso\Domain\Entities\ResumenUnidadesActivas;
 use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Acceso\Domain\Entities\UnidadConOcupantesActivos;
 use Features\Acceso\Domain\Entities\UnidadContexto;
@@ -219,6 +220,23 @@ final class VinculoUnidadRepository implements VinculoUnidadRepositoryInterface
         }
 
         return $query->get()->map(fn (UnidadPrincipal $unidad) => $this->aContexto($unidad))->all();
+    }
+
+    public function obtenerResumenUnidadesActivas(string $proyectoId): ResumenUnidadesActivas
+    {
+        $query = UnidadPrincipal::query()
+            ->whereHas('agrupacion', fn ($q) => $q->where('proyecto_id', $proyectoId));
+
+        $total = (clone $query)->count();
+        $conResidentes = (clone $query)
+            ->whereHas('vinculos', fn ($q) => $q->where('es_actual', true))
+            ->count();
+
+        return new ResumenUnidadesActivas(
+            total: $total,
+            conResidentes: $conResidentes,
+            sinResidentes: max(0, $total - $conResidentes),
+        );
     }
 
     public function listarOcupacionesActivasPorProyecto(

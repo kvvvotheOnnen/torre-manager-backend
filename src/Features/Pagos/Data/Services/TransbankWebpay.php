@@ -1,11 +1,11 @@
 <?php
 
-namespace Features\GastosComunes\Data\Services;
+namespace Features\Pagos\Data\Services;
 
-use Features\GastosComunes\Domain\Contracts\PasarelaWebpay;
-use Features\GastosComunes\Domain\Entities\ResultadoTransaccionWebpay;
-use Features\GastosComunes\Domain\Entities\TransaccionWebpayIniciada;
-use Features\GastosComunes\Domain\Exceptions\PasarelaWebpayNoConfiguradaException;
+use Features\Pagos\Domain\Contracts\PasarelaWebpay;
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
+use Features\Pagos\Domain\Entities\TransaccionWebpayIniciada;
+use Features\Pagos\Domain\Exceptions\PasarelaWebpayNoConfiguradaException;
 use Transbank\Webpay\Options;
 use Transbank\Webpay\WebpayPlus\Transaction;
 

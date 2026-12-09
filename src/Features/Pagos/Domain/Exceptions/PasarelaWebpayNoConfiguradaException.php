@@ -1,6 +1,6 @@
 <?php
 
-namespace Features\GastosComunes\Domain\Exceptions;
+namespace Features\Pagos\Domain\Exceptions;
 
 use RuntimeException;
 

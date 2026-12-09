@@ -7,7 +7,7 @@ use Features\GastosComunes\Domain\Entities\BoletaGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoCuentaGastoComun;
 use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Exceptions\PagoGastoComunInvalidoException;
-use Features\GastosComunes\Domain\Exceptions\PasarelaWebpayNoConfiguradaException;
+use Features\Pagos\Domain\Exceptions\PasarelaWebpayNoConfiguradaException;
 use Features\GastosComunes\Domain\UseCases\IniciarPagoGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ListarBoletasResidenteUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerEstadoCuentaGastoComunUseCase;
@@ -106,6 +106,7 @@ final class GastosComunesResidenteController extends Controller
             'total_mes' => $boleta->totalMes(),
             'total_a_pagar' => $boleta->totalAPagar(),
             'estado' => $boleta->estado()->value,
+            'fecha_generacion' => $boleta->fechaGeneracion(),
         ];
     }
 

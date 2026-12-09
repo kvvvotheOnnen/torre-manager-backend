@@ -21,6 +21,10 @@ Schedule::command('gastos:generar-boletas')
     ->timezone('America/Santiago')
     ->withoutOverlapping();
 
+Schedule::command('reservas:expirar-pagos')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
 Schedule::command('sanctum:prune-expired --hours=24')
     ->dailyAt('03:30')
     ->withoutOverlapping();

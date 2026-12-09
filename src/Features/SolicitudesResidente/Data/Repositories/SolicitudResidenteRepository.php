@@ -7,6 +7,7 @@ use App\Models\SolicitudResidenteMascota as MascotaModel;
 use App\Models\SolicitudResidentePersona as PersonaModel;
 use App\Models\UnidadAccesoria;
 use Features\Acceso\Domain\Entities\TipoVinculo;
+use Features\SolicitudesResidente\Domain\Entities\EspecieMascota;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
 use Features\SolicitudesResidente\Domain\Entities\InstalacionUnidad;
 use Features\SolicitudesResidente\Domain\Entities\MascotaRegistro;
@@ -35,6 +36,14 @@ final class SolicitudResidenteRepository implements SolicitudResidenteRepository
             ->get()
             ->map(fn (SolicitudResidenteModel $solicitud) => $this->toEntity($solicitud))
             ->all();
+    }
+
+    public function contarPendientes(string $proyectoId): int
+    {
+        return SolicitudResidenteModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('estado', EstadoSolicitud::Pendiente->value)
+            ->count();
     }
 
     public function listarHistorial(string $proyectoId, int $limite = 100): array
@@ -158,8 +167,8 @@ final class SolicitudResidenteRepository implements SolicitudResidenteRepository
             mascotas: $solicitud->mascotas
                 ->map(fn (MascotaModel $mascota) => new MascotaRegistro(
                     nombre: $mascota->nombre,
-                    especie: \Features\SolicitudesResidente\Domain\Entities\EspecieMascota::tryFrom((string) $mascota->especie)
-                        ?? \Features\SolicitudesResidente\Domain\Entities\EspecieMascota::Otro,
+                    especie: EspecieMascota::tryFrom((string) $mascota->especie)
+                        ?? EspecieMascota::Otro,
                     raza: (string) $mascota->raza,
                     microchip: $mascota->microchip,
                     fotoUrl: $mascota->foto_url,
