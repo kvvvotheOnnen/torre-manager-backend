@@ -47,6 +47,17 @@ final class ObtenerCalendarioEspacioUseCase
             $porFecha[$reserva->fecha()] = $reserva;
         }
 
+        $bloqueos = $this->reservas->bloqueosActivosDelMes(
+            $espacioId,
+            $inicio->format('Y-m-d'),
+            $fin->format('Y-m-d'),
+        );
+
+        $bloqueosPorFecha = [];
+        foreach ($bloqueos as $bloqueo) {
+            $bloqueosPorFecha[$bloqueo->fecha()] = $bloqueo;
+        }
+
         $dias = [];
         $cursor = $inicio;
         $hoy = now('America/Santiago')->toDateString();
@@ -54,9 +65,11 @@ final class ObtenerCalendarioEspacioUseCase
         while ($cursor <= $fin) {
             $fecha = $cursor->format('Y-m-d');
             $reserva = $porFecha[$fecha] ?? null;
+            $bloqueo = $bloqueosPorFecha[$fecha] ?? null;
             $esPropia = $reserva?->esDeUsuario($usuarioId) ?? false;
 
             $estado = match (true) {
+                $bloqueo !== null => EstadoDia::Bloqueado,
                 $reserva === null && $fecha < $hoy => EstadoDia::Pasado,
                 $reserva === null => EstadoDia::Disponible,
                 $esPropia && $reserva->estado() === EstadoReserva::Aprobada => EstadoDia::Propio,
@@ -69,6 +82,7 @@ final class ObtenerCalendarioEspacioUseCase
                 estado: $estado,
                 esPropia: $esPropia,
                 reserva: $esGestor || $esPropia ? $reserva : null,
+                bloqueo: $esGestor ? $bloqueo : null,
             );
 
             $cursor = $cursor->modify('+1 day');

@@ -25,6 +25,7 @@ return [
             'alertas.publicar',
             'reservas.gestionar',
             'reservas.configurar_precio',
+            'reservas.bloquear',
             'gastos.emitir',
             'gastos.configurar',
             'gastos.generar',

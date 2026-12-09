@@ -7,9 +7,11 @@ use App\Http\Requests\Reservas\ActualizarPrecioReferenciaRequest;
 use App\Http\Requests\Reservas\AprobarReservaRequest;
 use App\Http\Requests\Reservas\CalendarioReservaRequest;
 use App\Http\Requests\Reservas\RechazarReservaRequest;
+use App\Http\Requests\Reservas\StoreBloqueoReservaRequest;
 use App\Http\Requests\Reservas\StoreReservaRequest;
 use Features\Dashboard\Domain\Contracts\AutorizadorCapacidades;
 use Features\Pagos\Domain\Exceptions\PasarelaWebpayNoConfiguradaException;
+use Features\Reservas\Domain\Entities\BloqueoReserva;
 use Features\Reservas\Domain\Entities\CalendarioEspacio;
 use Features\Reservas\Domain\Entities\DiaCalendario;
 use Features\Reservas\Domain\Entities\EspacioReservable;
@@ -25,9 +27,12 @@ use Features\Reservas\Domain\Exceptions\ReservaNoDisponibleException;
 use Features\Reservas\Domain\Exceptions\ReservaNoEncontradaException;
 use Features\Reservas\Domain\UseCases\ActualizarPrecioReferenciaEspacioUseCase;
 use Features\Reservas\Domain\UseCases\AprobarReservaUseCase;
+use Features\Reservas\Domain\UseCases\BloquearDiaReservaUseCase;
 use Features\Reservas\Domain\UseCases\CancelarReservaUseCase;
 use Features\Reservas\Domain\UseCases\CrearReservaUseCase;
+use Features\Reservas\Domain\UseCases\DesbloquearDiaReservaUseCase;
 use Features\Reservas\Domain\UseCases\IniciarPagoReservaUseCase;
+use Features\Reservas\Domain\UseCases\ListarBloqueosReservaUseCase;
 use Features\Reservas\Domain\UseCases\ListarEspaciosReservablesUseCase;
 use Features\Reservas\Domain\UseCases\ListarMisReservasUseCase;
 use Features\Reservas\Domain\UseCases\ListarReservasUseCase;
@@ -53,6 +58,9 @@ final class ReservasController extends Controller
         private readonly CancelarReservaUseCase $cancelar,
         private readonly ActualizarPrecioReferenciaEspacioUseCase $precioReferencia,
         private readonly IniciarPagoReservaUseCase $iniciarPago,
+        private readonly BloquearDiaReservaUseCase $bloquearDia,
+        private readonly DesbloquearDiaReservaUseCase $desbloquearDia,
+        private readonly ListarBloqueosReservaUseCase $listarBloqueos,
         private readonly AutorizadorCapacidades $autorizador,
     ) {}
 
@@ -178,7 +186,7 @@ final class ReservasController extends Controller
             return $this->respuestaError($exception) ?? throw $exception;
         }
 
-        return response()->json($this->serializarCalendario($resultado, $usuarioId));
+        return response()->json($this->serializarCalendario($resultado, $usuarioId, $esGestor));
     }
 
     public function store(StoreReservaRequest $request): JsonResponse
@@ -210,6 +218,81 @@ final class ReservasController extends Controller
         return response()->json([
             'reserva' => $this->serializarReserva($reserva, $this->usuarioId($request)),
         ], 201);
+    }
+
+    public function bloqueos(Request $request): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+
+        if ($proyectoId === null) {
+            return $this->proyectoSinEncontrar();
+        }
+
+        $datos = $request->validate([
+            'espacio_id' => ['nullable', 'integer', 'min:1'],
+            'activo' => ['nullable', 'boolean'],
+        ]);
+
+        return response()->json([
+            'bloqueos' => array_map(
+                fn (BloqueoReserva $bloqueo): array => $this->serializarBloqueo($bloqueo),
+                $this->listarBloqueos->execute(
+                    proyectoId: $proyectoId,
+                    espacioId: isset($datos['espacio_id']) ? (string) $datos['espacio_id'] : null,
+                    activo: array_key_exists('activo', $datos) ? (bool) $datos['activo'] : null,
+                ),
+            ),
+        ]);
+    }
+
+    public function bloquear(StoreBloqueoReservaRequest $request): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+
+        if ($proyectoId === null) {
+            return $this->proyectoSinEncontrar();
+        }
+
+        $datos = $request->validated();
+
+        try {
+            $bloqueo = $this->bloquearDia->execute(
+                proyectoId: $proyectoId,
+                espacioId: (string) $datos['instalacion_extra_id'],
+                fecha: (string) $datos['fecha'],
+                motivo: (string) $datos['motivo'],
+                usuarioId: $this->usuarioId($request),
+            );
+        } catch (Throwable $exception) {
+            return $this->respuestaError($exception) ?? throw $exception;
+        }
+
+        return response()->json([
+            'bloqueo' => $this->serializarBloqueo($bloqueo),
+        ], 201);
+    }
+
+    public function desbloquear(Request $request, string $id): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+
+        if ($proyectoId === null) {
+            return $this->proyectoSinEncontrar();
+        }
+
+        try {
+            $bloqueo = $this->desbloquearDia->execute(
+                id: $id,
+                proyectoId: $proyectoId,
+                usuarioId: $this->usuarioId($request),
+            );
+        } catch (Throwable $exception) {
+            return $this->respuestaError($exception) ?? throw $exception;
+        }
+
+        return response()->json([
+            'bloqueo' => $this->serializarBloqueo($bloqueo),
+        ]);
     }
 
     public function misReservas(Request $request): JsonResponse
@@ -357,8 +440,11 @@ final class ReservasController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function serializarCalendario(CalendarioEspacio $calendario, string $usuarioId): array
-    {
+    private function serializarCalendario(
+        CalendarioEspacio $calendario,
+        string $usuarioId,
+        bool $esGestor,
+    ): array {
         return [
             'espacio' => $this->serializarEspacio($calendario->espacio()),
             'anio' => $calendario->anio(),
@@ -372,9 +458,29 @@ final class ReservasController extends Controller
                     'reserva' => $dia->reserva() === null
                         ? null
                         : $this->serializarReserva($dia->reserva(), $usuarioId),
+                    'bloqueo' => $esGestor && $dia->bloqueo() !== null
+                        ? $this->serializarBloqueo($dia->bloqueo())
+                        : null,
                 ],
                 $calendario->dias(),
             ),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function serializarBloqueo(BloqueoReserva $bloqueo): array
+    {
+        return [
+            'id' => $bloqueo->id(),
+            'instalacion_extra_id' => $bloqueo->espacioId(),
+            'espacio_nombre' => $bloqueo->espacioNombre(),
+            'fecha' => $bloqueo->fecha(),
+            'motivo' => $bloqueo->motivo(),
+            'activo' => $bloqueo->activo(),
+            'creado_por_nombre' => $bloqueo->creadoPorNombre(),
+            'creado_en' => $bloqueo->creadoEn(),
+            'desbloqueado_por_nombre' => $bloqueo->desbloqueadoPorNombre(),
+            'desbloqueado_en' => $bloqueo->desbloqueadoEn(),
         ];
     }
 

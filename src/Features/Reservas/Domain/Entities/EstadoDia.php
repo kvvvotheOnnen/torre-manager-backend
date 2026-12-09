@@ -9,6 +9,7 @@ enum EstadoDia: string
     case Ocupado = 'ocupado';
     case Propio = 'propio';
     case Pasado = 'pasado';
+    case Bloqueado = 'bloqueado';
 
     public function etiqueta(): string
     {
@@ -18,6 +19,7 @@ enum EstadoDia: string
             self::Ocupado => 'Agendado por otro residente',
             self::Propio => 'Tu reserva',
             self::Pasado => 'No disponible',
+            self::Bloqueado => 'No disponible',
         };
     }
 }

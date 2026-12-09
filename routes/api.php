@@ -260,6 +260,12 @@ Route::middleware(['auth:sanctum', 'puede:reservas.configurar_precio'])->prefix(
     Route::put('espacios/{id}/precio-referencia', [ReservasController::class, 'actualizarPrecioReferencia'])->whereNumber('id');
 });
 
+Route::middleware(['auth:sanctum', 'puede:reservas.bloquear'])->prefix('reservas')->group(function (): void {
+    Route::get('bloqueos', [ReservasController::class, 'bloqueos']);
+    Route::post('bloqueos', [ReservasController::class, 'bloquear']);
+    Route::post('bloqueos/{id}/desbloquear', [ReservasController::class, 'desbloquear'])->whereNumber('id');
+});
+
 Route::middleware(['auth:sanctum', 'puede:control_acceso.mis_visitas'])->prefix('control-acceso')->group(function (): void {
     Route::get('mis-visitas', [ControlAccesoController::class, 'misVisitas']);
     Route::post('mis-visitas', [ControlAccesoController::class, 'storeVisita']);
