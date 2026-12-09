@@ -17,9 +17,9 @@ use App\Http\Controllers\Api\InfraestructuraController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\NotificacionesController;
 use App\Http\Controllers\Api\PagoWebpayController;
-use App\Http\Controllers\Api\ReservaPagoWebpayController;
 use App\Http\Controllers\Api\PaqueteriaController;
 use App\Http\Controllers\Api\RegistroResidenteController;
+use App\Http\Controllers\Api\ReservaPagoWebpayController;
 use App\Http\Controllers\Api\ReservasController;
 use App\Http\Controllers\Api\ResidenteController;
 use App\Http\Controllers\Api\ServiciosController;
@@ -115,6 +115,15 @@ Route::middleware(['auth:sanctum', 'puede:gastos.ver_metricas'])->prefix('admin/
 
 Route::middleware(['auth:sanctum', 'puede:gastos.ver_pagos'])->prefix('admin/gastos-comunes')->group(function (): void {
     Route::get('pagos', [GastosComunesAdminController::class, 'pagos']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:gastos.gestionar_multas'])->prefix('admin/gastos-comunes')->group(function (): void {
+    Route::get('unidades', [GastosComunesAdminController::class, 'unidadesMulta']);
+    Route::get('multas', [GastosComunesAdminController::class, 'multas']);
+    Route::get('multas/historial', [GastosComunesAdminController::class, 'historialMultas']);
+    Route::post('multas', [GastosComunesAdminController::class, 'crearMulta']);
+    Route::delete('multas/{multa}', [GastosComunesAdminController::class, 'eliminarMulta'])
+        ->whereNumber('multa');
 });
 
 Route::middleware(['auth:sanctum', 'puede:paqueteria.ver'])->group(function (): void {

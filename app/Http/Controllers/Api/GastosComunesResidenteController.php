@@ -7,10 +7,10 @@ use Features\GastosComunes\Domain\Entities\BoletaGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoCuentaGastoComun;
 use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Exceptions\PagoGastoComunInvalidoException;
-use Features\Pagos\Domain\Exceptions\PasarelaWebpayNoConfiguradaException;
 use Features\GastosComunes\Domain\UseCases\IniciarPagoGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ListarBoletasResidenteUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerEstadoCuentaGastoComunUseCase;
+use Features\Pagos\Domain\Exceptions\PasarelaWebpayNoConfiguradaException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Throwable;
@@ -47,11 +47,16 @@ final class GastosComunesResidenteController extends Controller
 
     public function pagar(Request $request, string $boleta): JsonResponse
     {
+        $datos = $request->validate([
+            'incluir_multas' => ['nullable', 'boolean'],
+        ]);
+
         try {
             $pago = $this->iniciarPago->execute(
                 $this->usuarioId($request),
                 $this->proyectoId($request),
                 $boleta,
+                (bool) ($datos['incluir_multas'] ?? false),
             );
         } catch (PagoGastoComunInvalidoException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
@@ -105,6 +110,10 @@ final class GastosComunesResidenteController extends Controller
             'interes_mora' => $boleta->interesMora(),
             'total_mes' => $boleta->totalMes(),
             'total_a_pagar' => $boleta->totalAPagar(),
+            'total_con_multas' => $boleta->totalConMultas(),
+            'puede_pagar_solo_gasto' => $boleta->puedePagarSoloGasto(),
+            'multas_obligatorias' => $boleta->multasObligatorias(),
+            'multas_pagadas' => $boleta->multasPagadas(),
             'estado' => $boleta->estado()->value,
             'fecha_generacion' => $boleta->fechaGeneracion(),
         ];
@@ -125,6 +134,8 @@ final class GastosComunesResidenteController extends Controller
             'agrupacion' => $pago->agrupacionNombre(),
             'usuario' => $pago->usuarioNombre(),
             'monto' => $pago->monto(),
+            'incluye_multas' => $pago->incluyeMultas(),
+            'monto_multas' => $pago->montoMultas(),
             'estado' => $pago->estado()->value,
             'response_code' => $pago->responseCode(),
             'estado_transbank' => $pago->estadoTransbank(),

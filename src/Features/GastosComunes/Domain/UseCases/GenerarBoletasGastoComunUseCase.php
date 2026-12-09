@@ -48,6 +48,8 @@ final class GenerarBoletasGastoComunUseCase
             throw ConfiguracionGastoComunInvalidaException::becauseSinUnidades();
         }
 
+        $multasPorUnidad = $this->repository->listarMultasPendientesPorUnidad($proyectoId);
+
         $boletas = [];
 
         foreach ($unidades as $unidad) {
@@ -58,6 +60,16 @@ final class GenerarBoletasGastoComunUseCase
                 alicuota: $unidad->alicuota(),
             );
 
+            $multas = $multasPorUnidad[$unidad->unidadPrincipalId()] ?? [];
+            $montoMultas = array_sum(array_map(
+                static fn ($multa): int => $multa->monto(),
+                $multas,
+            ));
+            $detalleMultas = array_map(
+                static fn ($multa): string => $multa->motivo(),
+                $multas,
+            );
+
             $boletas[] = [
                 'unidad_principal_id' => $unidad->unidadPrincipalId(),
                 'clasificacion_id' => $unidad->clasificacionId(),
@@ -66,9 +78,15 @@ final class GenerarBoletasGastoComunUseCase
                 'cobro_ordinario' => $calculo->cobroOrdinario(),
                 'cobro_extraordinario' => $calculo->cobroExtraordinario(),
                 'cobro_fondo_reserva' => $calculo->cobroFondoReserva(),
+                'monto_multas' => $montoMultas,
+                'detalle_multas' => $detalleMultas === [] ? null : $detalleMultas,
                 'total_mes' => $calculo->totalMes(),
                 'total_a_pagar' => $calculo->totalAPagar(),
                 'estado' => EstadoBoletaGastoComun::Pendiente->value,
+                'multa_ids' => array_map(
+                    static fn ($multa): string => $multa->id(),
+                    $multas,
+                ),
             ];
         }
 

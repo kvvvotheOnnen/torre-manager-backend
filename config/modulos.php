@@ -73,6 +73,7 @@ return [
             'gastos.ver_metricas',
             'gastos.ver_pagos',
             'gastos.pagar',
+            'gastos.gestionar_multas',
         ],
         'control_acceso' => [
             'control_acceso.bitacora',

@@ -69,4 +69,9 @@ final class BoletaGastoComun extends Model
     {
         return $this->hasMany(PagoGastoComun::class, 'boleta_id');
     }
+
+    public function multasPresentadas(): HasMany
+    {
+        return $this->hasMany(BoletaGastoComunMulta::class, 'boleta_id');
+    }
 }

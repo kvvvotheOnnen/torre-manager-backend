@@ -32,6 +32,7 @@ return [
             'gastos.ver_historial',
             'gastos.ver_metricas',
             'gastos.ver_pagos',
+            'gastos.gestionar_multas',
             'residentes.gestionar',
             'residentes.cambiar_unidad',
             'residentes.liberar_unidad',

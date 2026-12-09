@@ -15,6 +15,8 @@ final class PagoGastoComun
         private readonly ?string $usuarioId,
         private readonly ?string $usuarioNombre,
         private readonly int $monto,
+        private readonly bool $incluyeMultas,
+        private readonly int $montoMultas,
         private readonly EstadoPagoGastoComun $estado,
         private readonly ?int $responseCode,
         private readonly ?string $estadoTransbank,
@@ -76,6 +78,16 @@ final class PagoGastoComun
     public function monto(): int
     {
         return $this->monto;
+    }
+
+    public function incluyeMultas(): bool
+    {
+        return $this->incluyeMultas;
+    }
+
+    public function montoMultas(): int
+    {
+        return $this->montoMultas;
     }
 
     public function estado(): EstadoPagoGastoComun

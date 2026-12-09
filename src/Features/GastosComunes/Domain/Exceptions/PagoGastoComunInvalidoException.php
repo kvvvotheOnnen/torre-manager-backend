@@ -20,4 +20,9 @@ final class PagoGastoComunInvalidoException extends RuntimeException
     {
         return new self('No encontramos la transacción de pago.');
     }
+
+    public static function becauseMultaObligatoria(): self
+    {
+        return new self('La multa es obligatoria desde la cuarta boleta: debes pagar el gasto común junto con la multa.');
+    }
 }

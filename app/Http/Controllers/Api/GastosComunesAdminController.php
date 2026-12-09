@@ -3,23 +3,32 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\GastosComunes\CrearMultaGastoComunRequest;
 use App\Http\Requests\GastosComunes\GuardarConfiguracionGastoComunRequest;
 use App\Http\Requests\GastosComunes\GuardarPeriodoGastoComunRequest;
 use Features\GastosComunes\Domain\Entities\CambioCampoGastoComun;
 use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
+use Features\GastosComunes\Domain\Entities\MultaGastoComun;
 use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoMetricaGastoComun;
 use Features\GastosComunes\Domain\Entities\PuntoRecaudacionGastoComun;
 use Features\GastosComunes\Domain\Entities\TarifaClasificacionGastoComun;
+use Features\GastosComunes\Domain\Entities\UnidadMulta;
 use Features\GastosComunes\Domain\Exceptions\ConfiguracionGastoComunInvalidaException;
+use Features\GastosComunes\Domain\Exceptions\MultaGastoComunInvalidaException;
+use Features\GastosComunes\Domain\UseCases\CrearMultaGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\EliminarMultaGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\GenerarBoletasGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\GuardarConfiguracionGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\GuardarPeriodoGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ListarHistorialGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\ListarHistorialMultasGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\ListarMultasGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ListarPagosGastoComunUseCase;
+use Features\GastosComunes\Domain\UseCases\ListarUnidadesParaMultaUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerConfiguracionGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerMetricasGastoComunUseCase;
 use Features\GastosComunes\Domain\UseCases\ObtenerPeriodoGastoComunUseCase;
@@ -37,6 +46,11 @@ final class GastosComunesAdminController extends Controller
         private readonly ListarHistorialGastoComunUseCase $listarHistorial,
         private readonly ObtenerMetricasGastoComunUseCase $obtenerMetricas,
         private readonly ListarPagosGastoComunUseCase $listarPagos,
+        private readonly ListarUnidadesParaMultaUseCase $listarUnidadesMulta,
+        private readonly ListarMultasGastoComunUseCase $listarMultas,
+        private readonly ListarHistorialMultasGastoComunUseCase $listarHistorialMultas,
+        private readonly CrearMultaGastoComunUseCase $crearMulta,
+        private readonly EliminarMultaGastoComunUseCase $eliminarMulta,
     ) {}
 
     public function configuracion(Request $request): JsonResponse
@@ -184,6 +198,89 @@ final class GastosComunesAdminController extends Controller
         ]);
     }
 
+    public function unidadesMulta(Request $request): JsonResponse
+    {
+        $busqueda = $request->query('busqueda');
+        $busqueda = is_string($busqueda) && $busqueda !== '' ? $busqueda : null;
+
+        $unidades = $this->listarUnidadesMulta->execute(
+            $this->proyectoId($request),
+            $busqueda,
+        );
+
+        return response()->json([
+            'unidades' => array_map(
+                fn (UnidadMulta $unidad): array => [
+                    'id' => $unidad->id(),
+                    'identificador' => $unidad->identificador(),
+                    'agrupacion' => $unidad->agrupacionNombre(),
+                    'etiqueta' => $unidad->etiqueta(),
+                ],
+                $unidades,
+            ),
+        ]);
+    }
+
+    public function multas(Request $request): JsonResponse
+    {
+        $multas = $this->listarMultas->execute($this->proyectoId($request));
+
+        return response()->json([
+            'multas' => array_map(
+                fn (MultaGastoComun $multa): array => $this->serializarMulta($multa),
+                $multas,
+            ),
+        ]);
+    }
+
+    public function historialMultas(Request $request): JsonResponse
+    {
+        $multas = $this->listarHistorialMultas->execute($this->proyectoId($request));
+
+        return response()->json([
+            'multas' => array_map(
+                fn (MultaGastoComun $multa): array => $this->serializarMulta($multa),
+                $multas,
+            ),
+        ]);
+    }
+
+    public function crearMulta(CrearMultaGastoComunRequest $request): JsonResponse
+    {
+        $datos = $request->validated();
+
+        try {
+            $multa = $this->crearMulta->execute(
+                $this->proyectoId($request),
+                (string) $request->user()->getAuthIdentifier(),
+                (string) $datos['unidad_principal_id'],
+                (int) $datos['monto'],
+                (string) $datos['motivo'],
+            );
+        } catch (MultaGastoComunInvalidaException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json([
+            'multa' => $this->serializarMulta($multa),
+        ], 201);
+    }
+
+    public function eliminarMulta(Request $request, string $multa): JsonResponse
+    {
+        try {
+            $this->eliminarMulta->execute(
+                $this->proyectoId($request),
+                (string) $request->user()->getAuthIdentifier(),
+                $multa,
+            );
+        } catch (MultaGastoComunInvalidaException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'Multa eliminada.']);
+    }
+
     public function historial(Request $request): JsonResponse
     {
         $cambios = $this->listarHistorial->execute($this->proyectoId($request));
@@ -301,6 +398,8 @@ final class GastosComunesAdminController extends Controller
             'agrupacion' => $pago->agrupacionNombre(),
             'usuario' => $pago->usuarioNombre(),
             'monto' => $pago->monto(),
+            'incluye_multas' => $pago->incluyeMultas(),
+            'monto_multas' => $pago->montoMultas(),
             'estado' => $pago->estado()->value,
             'response_code' => $pago->responseCode(),
             'estado_transbank' => $pago->estadoTransbank(),
@@ -311,6 +410,28 @@ final class GastosComunesAdminController extends Controller
             'transaccion_en' => $pago->transaccionEn(),
             'pagado_en' => $pago->pagadoEn(),
             'creado_en' => $pago->creadoEn(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializarMulta(MultaGastoComun $multa): array
+    {
+        return [
+            'id' => $multa->id(),
+            'proyecto_id' => $multa->proyectoId(),
+            'unidad_principal_id' => $multa->unidadPrincipalId(),
+            'unidad_identificador' => $multa->unidadIdentificador(),
+            'agrupacion' => $multa->agrupacionNombre(),
+            'monto' => $multa->monto(),
+            'motivo' => $multa->motivo(),
+            'estado' => $multa->estado()->value,
+            'creado_por' => $multa->creadoPorNombre(),
+            'creado_en' => $multa->creadoEn(),
+            'eliminada_por' => $multa->eliminadaPorNombre(),
+            'eliminada_en' => $multa->eliminadaEn(),
+            'pagada_en' => $multa->pagadaEn(),
         ];
     }
 

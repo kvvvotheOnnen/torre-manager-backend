@@ -53,6 +53,11 @@ class UnidadPrincipal extends Model
         return $this->hasMany(PagoGastoComun::class, 'unidad_principal_id');
     }
 
+    public function multasGastoComun(): HasMany
+    {
+        return $this->hasMany(MultaGastoComun::class, 'unidad_principal_id');
+    }
+
     public function propietarioActual(): ?UnidadUsuario
     {
         return $this->vinculos()

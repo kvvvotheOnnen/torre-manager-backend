@@ -8,10 +8,12 @@ use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoCuentaGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoPagoGastoComun;
 use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
+use Features\GastosComunes\Domain\Entities\MultaGastoComun;
 use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
-use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
 use Features\GastosComunes\Domain\Entities\UnidadCalculoGastoComun;
+use Features\GastosComunes\Domain\Entities\UnidadMulta;
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
 
 interface GastosComunesRepositoryInterface
 {
@@ -31,6 +33,35 @@ interface GastosComunesRepositoryInterface
 
     /** @return UnidadCalculoGastoComun[] */
     public function listarUnidadesParaGeneracion(string $proyectoId): array;
+
+    /** @return array<string, MultaGastoComun[]> */
+    public function listarMultasPendientesPorUnidad(string $proyectoId): array;
+
+    /** @return UnidadMulta[] */
+    public function listarUnidadesParaMulta(string $proyectoId, ?string $busqueda = null): array;
+
+    /** @return MultaGastoComun[] */
+    public function listarMultas(string $proyectoId): array;
+
+    /** @return MultaGastoComun[] */
+    public function listarHistorialMultas(string $proyectoId, int $limite = 200): array;
+
+    public function obtenerMulta(string $proyectoId, string $multaId): MultaGastoComun;
+
+    public function crearMulta(
+        string $proyectoId,
+        string $usuarioId,
+        string $unidadPrincipalId,
+        int $monto,
+        string $motivo,
+    ): MultaGastoComun;
+
+    public function eliminarMulta(string $proyectoId, string $usuarioId, string $multaId): void;
+
+    /**
+     * @return array{multa_ids: string[], monto: int, obligatorias: bool}
+     */
+    public function obtenerMultasPagablesDeBoleta(string $boletaId): array;
 
     /**
      * @param  array<int, array<string, mixed>>  $boletas
@@ -69,6 +100,9 @@ interface GastosComunesRepositoryInterface
         string $buyOrder,
         string $sessionId,
         int $monto,
+        bool $incluyeMultas = false,
+        int $montoMultas = 0,
+        array $multaIds = [],
     ): PagoGastoComun;
 
     public function actualizarPagoToken(string $pagoId, string $token, string $urlWebpay): void;

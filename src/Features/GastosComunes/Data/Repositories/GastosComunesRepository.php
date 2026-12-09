@@ -3,9 +3,11 @@
 namespace Features\GastosComunes\Data\Repositories;
 
 use App\Models\BoletaGastoComun as BoletaGastoComunModel;
+use App\Models\BoletaGastoComunMulta;
 use App\Models\ClasificacionUnidad;
 use App\Models\ConfiguracionGastoComun as ConfiguracionGastoComunModel;
 use App\Models\HistorialCambioGastoComun;
+use App\Models\MultaGastoComun as MultaGastoComunModel;
 use App\Models\PagoGastoComun as PagoGastoComunModel;
 use App\Models\PeriodoGastoComun as PeriodoGastoComunModel;
 use App\Models\TarifaGastoComunClasificacion;
@@ -18,19 +20,23 @@ use Features\GastosComunes\Domain\Entities\CambioGastoComun;
 use Features\GastosComunes\Domain\Entities\ConfiguracionGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoBoletaGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoCuentaGastoComun;
+use Features\GastosComunes\Domain\Entities\EstadoMultaGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoPagoGastoComun;
 use Features\GastosComunes\Domain\Entities\EstadoPeriodoGastoComun;
 use Features\GastosComunes\Domain\Entities\MetricasGastoComun;
+use Features\GastosComunes\Domain\Entities\MultaGastoComun;
 use Features\GastosComunes\Domain\Entities\PagoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoGastoComun;
 use Features\GastosComunes\Domain\Entities\PeriodoMetricaGastoComun;
 use Features\GastosComunes\Domain\Entities\PuntoRecaudacionGastoComun;
-use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
 use Features\GastosComunes\Domain\Entities\ResumenAlicuotas;
 use Features\GastosComunes\Domain\Entities\TarifaClasificacionGastoComun;
 use Features\GastosComunes\Domain\Entities\UnidadCalculoGastoComun;
+use Features\GastosComunes\Domain\Entities\UnidadMulta;
+use Features\GastosComunes\Domain\Exceptions\MultaGastoComunInvalidaException;
 use Features\GastosComunes\Domain\Exceptions\PagoGastoComunInvalidoException;
 use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
+use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -216,6 +222,197 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         })->all();
     }
 
+    /** @return array<string, MultaGastoComun[]> */
+    public function listarMultasPendientesPorUnidad(string $proyectoId): array
+    {
+        $multas = MultaGastoComunModel::query()
+            ->with(['unidadPrincipal.agrupacion', 'creador', 'eliminador'])
+            ->where('proyecto_id', $proyectoId)
+            ->where('estado', EstadoMultaGastoComun::Pendiente->value)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $agrupadas = [];
+
+        foreach ($multas as $multa) {
+            $agrupadas[(string) $multa->unidad_principal_id][] = $this->aMulta($multa);
+        }
+
+        return $agrupadas;
+    }
+
+    /** @return UnidadMulta[] */
+    public function listarUnidadesParaMulta(string $proyectoId, ?string $busqueda = null): array
+    {
+        $consulta = UnidadPrincipal::query()
+            ->with('agrupacion')
+            ->whereHas('agrupacion', fn ($query) => $query->where('proyecto_id', $proyectoId))
+            ->orderBy('identificador');
+
+        $termino = $busqueda !== null ? trim($busqueda) : '';
+
+        if ($termino !== '') {
+            $patron = '%'.mb_strtolower($termino).'%';
+
+            $consulta->where(function ($query) use ($patron): void {
+                $query->whereRaw('LOWER(identificador) LIKE ?', [$patron])
+                    ->orWhereHas('agrupacion', fn ($agrupacion) => $agrupacion
+                        ->whereRaw('LOWER(nombre) LIKE ?', [$patron]));
+            });
+        }
+
+        return $consulta
+            ->limit(500)
+            ->get()
+            ->map(fn (UnidadPrincipal $unidad): UnidadMulta => new UnidadMulta(
+                id: (string) $unidad->getKey(),
+                identificador: (string) $unidad->identificador,
+                agrupacionNombre: $unidad->agrupacion?->nombre,
+            ))
+            ->all();
+    }
+
+    /** @return MultaGastoComun[] */
+    public function listarMultas(string $proyectoId): array
+    {
+        return $this->multasDelProyecto($proyectoId, incluirEliminadas: false)->all();
+    }
+
+    /** @return MultaGastoComun[] */
+    public function listarHistorialMultas(string $proyectoId, int $limite = 200): array
+    {
+        return $this->multasDelProyecto($proyectoId, incluirEliminadas: true)
+            ->take($limite)
+            ->values()
+            ->all();
+    }
+
+    public function obtenerMulta(string $proyectoId, string $multaId): MultaGastoComun
+    {
+        $multa = MultaGastoComunModel::query()
+            ->with(['unidadPrincipal.agrupacion', 'creador', 'eliminador'])
+            ->where('proyecto_id', $proyectoId)
+            ->whereKey($multaId)
+            ->first();
+
+        if ($multa === null) {
+            throw MultaGastoComunInvalidaException::becauseNoEncontrada();
+        }
+
+        return $this->aMulta($multa);
+    }
+
+    public function crearMulta(
+        string $proyectoId,
+        string $usuarioId,
+        string $unidadPrincipalId,
+        int $monto,
+        string $motivo,
+    ): MultaGastoComun {
+        if ($monto <= 0) {
+            throw MultaGastoComunInvalidaException::becauseMontoInvalido();
+        }
+
+        $unidad = UnidadPrincipal::query()
+            ->whereKey($unidadPrincipalId)
+            ->whereHas('agrupacion', fn ($query) => $query->where('proyecto_id', $proyectoId))
+            ->first();
+
+        if ($unidad === null) {
+            throw MultaGastoComunInvalidaException::becauseUnidadNoPerteneceAlProyecto();
+        }
+
+        $multa = MultaGastoComunModel::query()->create([
+            'proyecto_id' => $proyectoId,
+            'unidad_principal_id' => $unidad->getKey(),
+            'monto' => $monto,
+            'motivo' => trim($motivo),
+            'estado' => EstadoMultaGastoComun::Pendiente->value,
+            'created_by' => $usuarioId,
+        ]);
+
+        $multa->load(['unidadPrincipal.agrupacion', 'creador', 'eliminador']);
+
+        return $this->aMulta($multa);
+    }
+
+    public function eliminarMulta(string $proyectoId, string $usuarioId, string $multaId): void
+    {
+        $multa = MultaGastoComunModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereKey($multaId)
+            ->first();
+
+        if ($multa === null) {
+            throw MultaGastoComunInvalidaException::becauseNoEncontrada();
+        }
+
+        if ($multa->estado === EstadoMultaGastoComun::Pagada->value) {
+            throw MultaGastoComunInvalidaException::becauseYaPagada();
+        }
+
+        if ($multa->estado === EstadoMultaGastoComun::Eliminada->value) {
+            return;
+        }
+
+        $this->assertMultaSinPagoEnCurso($proyectoId, $multaId);
+
+        DB::transaction(function () use ($multa, $usuarioId, $multaId): void {
+            $multa->update([
+                'estado' => EstadoMultaGastoComun::Eliminada->value,
+                'eliminada_por' => $usuarioId,
+                'eliminada_at' => now(),
+            ]);
+
+            $presentaciones = BoletaGastoComunMulta::query()
+                ->where('multa_id', $multaId)
+                ->where('estado', 'vigente')
+                ->get();
+
+            $boletasAfectadas = [];
+
+            foreach ($presentaciones as $presentacion) {
+                $presentacion->update(['estado' => 'anulada']);
+                $boletasAfectadas[(string) $presentacion->boleta_id] = true;
+            }
+
+            foreach (array_keys($boletasAfectadas) as $boletaId) {
+                $this->recalcularMultasDeBoleta($boletaId);
+            }
+        });
+    }
+
+    /**
+     * @return array{multa_ids: string[], monto: int, obligatorias: bool}
+     */
+    public function obtenerMultasPagablesDeBoleta(string $boletaId): array
+    {
+        $presentaciones = BoletaGastoComunMulta::query()
+            ->where('boleta_id', $boletaId)
+            ->where('estado', 'vigente')
+            ->whereHas('multa', fn ($query) => $query->where('estado', EstadoMultaGastoComun::Pendiente->value))
+            ->get();
+
+        $multaIds = $presentaciones
+            ->pluck('multa_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->values()
+            ->all();
+
+        $monto = (int) $presentaciones->sum('monto');
+
+        $obligatorias = $presentaciones->contains(
+            static fn (BoletaGastoComunMulta $presentacion): bool => (int) $presentacion->orden_presentacion >= 4,
+        );
+
+        return [
+            'multa_ids' => $multaIds,
+            'monto' => $monto,
+            'obligatorias' => $obligatorias,
+        ];
+    }
+
     public function generarBoletas(
         string $proyectoId,
         string $periodo,
@@ -234,8 +431,41 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
                 throw new RuntimeException('El período no existe.');
             }
 
-            foreach ($boletas as $boleta) {
-                $modelo->boletas()->create($boleta);
+            foreach ($boletas as $datosBoleta) {
+                $multaIds = $datosBoleta['multa_ids'] ?? [];
+                unset($datosBoleta['multa_ids']);
+
+                $boleta = $modelo->boletas()->create($datosBoleta);
+
+                if ($multaIds === []) {
+                    continue;
+                }
+
+                $this->trasladarPresentacionesAnteriores($multaIds);
+
+                foreach ($multaIds as $multaId) {
+                    $multa = MultaGastoComunModel::query()
+                        ->whereKey($multaId)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($multa === null
+                        || $multa->estado !== EstadoMultaGastoComun::Pendiente->value) {
+                        continue;
+                    }
+
+                    $orden = (int) BoletaGastoComunMulta::query()
+                        ->where('multa_id', $multaId)
+                        ->max('orden_presentacion') + 1;
+
+                    BoletaGastoComunMulta::query()->create([
+                        'boleta_id' => $boleta->getKey(),
+                        'multa_id' => $multaId,
+                        'monto' => $multa->monto,
+                        'orden_presentacion' => $orden,
+                        'estado' => 'vigente',
+                    ]);
+                }
             }
 
             $modelo->update([
@@ -287,7 +517,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         }
 
         return BoletaGastoComunModel::query()
-            ->with(['periodo', 'unidadPrincipal.agrupacion', 'clasificacion'])
+            ->with(['periodo', 'unidadPrincipal.agrupacion', 'clasificacion', 'multasPresentadas.multa'])
             ->whereIn('unidad_principal_id', $unidades)
             ->whereHas('periodo', fn ($query) => $query->where('proyecto_id', $proyectoId))
             ->orderByDesc('periodo_id')
@@ -404,7 +634,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         string $usuarioId,
     ): BoletaGastoComun {
         $modelo = BoletaGastoComunModel::query()
-            ->with(['periodo', 'unidadPrincipal.agrupacion', 'clasificacion'])
+            ->with(['periodo', 'unidadPrincipal.agrupacion', 'clasificacion', 'multasPresentadas.multa'])
             ->whereKey($boletaId)
             ->where('estado', EstadoBoletaGastoComun::Pendiente->value)
             ->whereHas('periodo', fn ($query) => $query->where('proyecto_id', $proyectoId))
@@ -429,6 +659,9 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         string $buyOrder,
         string $sessionId,
         int $monto,
+        bool $incluyeMultas = false,
+        int $montoMultas = 0,
+        array $multaIds = [],
     ): PagoGastoComun {
         $pago = PagoGastoComunModel::query()->create([
             'boleta_id' => $boletaId,
@@ -438,6 +671,9 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             'buy_order' => $buyOrder,
             'session_id' => $sessionId,
             'monto' => $monto,
+            'incluye_multas' => $incluyeMultas,
+            'monto_multas' => $montoMultas,
+            'multa_ids' => $multaIds === [] ? null : array_values($multaIds),
             'estado' => EstadoPagoGastoComun::Iniciado->value,
         ]);
 
@@ -506,6 +742,21 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             BoletaGastoComunModel::query()
                 ->whereKey($pago->boleta_id)
                 ->update(['estado' => EstadoBoletaGastoComun::Pagada->value]);
+
+            if ($pago->incluye_multas && is_array($pago->multa_ids) && $pago->multa_ids !== []) {
+                MultaGastoComunModel::query()
+                    ->whereIn('id', $pago->multa_ids)
+                    ->where('estado', EstadoMultaGastoComun::Pendiente->value)
+                    ->update([
+                        'estado' => EstadoMultaGastoComun::Pagada->value,
+                        'pagada_at' => now(),
+                    ]);
+
+                BoletaGastoComunMulta::query()
+                    ->where('boleta_id', $pago->boleta_id)
+                    ->whereIn('multa_id', $pago->multa_ids)
+                    ->update(['estado' => 'pagada']);
+            }
         });
 
         $pago = PagoGastoComunModel::query()
@@ -600,23 +851,21 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         $multasDetalle = [];
 
         if ($unidades !== []) {
-            $boletasConMulta = BoletaGastoComunModel::query()
-                ->with(['periodo'])
+            $multasPendientes = MultaGastoComunModel::query()
+                ->where('proyecto_id', $proyectoId)
+                ->where('estado', EstadoMultaGastoComun::Pendiente->value)
                 ->whereIn('unidad_principal_id', $unidades)
-                ->where('monto_multas', '>', 0)
+                ->orderBy('created_at')
+                ->orderBy('id')
                 ->get();
 
-            foreach ($boletasConMulta as $boleta) {
-                $monto = (int) $boleta->monto_multas;
+            foreach ($multasPendientes as $multa) {
+                $monto = (int) $multa->monto;
                 $multasTotal += $monto;
-                $detalles = is_array($boleta->detalle_multas)
-                    ? implode(', ', array_map('strval', $boleta->detalle_multas))
-                    : 'Multa registrada';
-
                 $multasDetalle[] = [
-                    'descripcion' => $detalles !== '' ? $detalles : 'Multa registrada',
+                    'descripcion' => (string) $multa->motivo,
                     'monto' => $monto,
-                    'periodo' => (string) $boleta->periodo?->periodo,
+                    'periodo' => $multa->created_at?->format('Y-m') ?? '',
                 ];
             }
         }
@@ -641,7 +890,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
                 ? $boleta->totalAPagar()
                 : 0,
             $boletas,
-        ));
+        )) + $multasTotal;
 
         $totalPagado = array_sum(array_map(
             static fn (PagoGastoComun $pago): int => $pago->estado() === EstadoPagoGastoComun::Aprobado
@@ -708,6 +957,22 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
 
     private function aBoleta(BoletaGastoComunModel $boleta): BoletaGastoComun
     {
+        $puedePagarSoloGasto = true;
+        $multasPagadas = false;
+
+        if ($boleta->relationLoaded('multasPresentadas')) {
+            $puedePagarSoloGasto = ! $boleta->multasPresentadas->contains(
+                static fn (BoletaGastoComunMulta $presentacion): bool => $presentacion->estado === 'vigente'
+                    && $presentacion->multa !== null
+                    && $presentacion->multa->estado === EstadoMultaGastoComun::Pendiente->value
+                    && (int) $presentacion->orden_presentacion >= 4,
+            );
+
+            $multasPagadas = $boleta->multasPresentadas->contains(
+                static fn (BoletaGastoComunMulta $presentacion): bool => $presentacion->estado === 'pagada',
+            );
+        }
+
         return new BoletaGastoComun(
             id: (string) $boleta->getKey(),
             periodo: (string) $boleta->periodo?->periodo,
@@ -731,6 +996,8 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             estado: EstadoBoletaGastoComun::tryFrom((string) $boleta->estado) ?? EstadoBoletaGastoComun::Pendiente,
             fechaGeneracion: $boleta->periodo?->generado_at?->toDateString()
                 ?? $boleta->created_at?->toDateString(),
+            puedePagarSoloGasto: $puedePagarSoloGasto,
+            multasPagadas: $multasPagadas,
         );
     }
 
@@ -750,6 +1017,8 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             usuarioId: $pago->usuario_id !== null ? (string) $pago->usuario_id : null,
             usuarioNombre: $pago->usuario?->nombre,
             monto: (int) $pago->monto,
+            incluyeMultas: (bool) $pago->incluye_multas,
+            montoMultas: (int) $pago->monto_multas,
             estado: EstadoPagoGastoComun::tryFrom((string) $pago->estado) ?? EstadoPagoGastoComun::Iniciado,
             responseCode: $pago->response_code !== null ? (int) $pago->response_code : null,
             estadoTransbank: $pago->estado_transbank,
@@ -836,6 +1105,107 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
         }
 
         return $mapa;
+    }
+
+    /** @return Collection<int, MultaGastoComun> */
+    private function multasDelProyecto(string $proyectoId, bool $incluirEliminadas): Collection
+    {
+        $consulta = MultaGastoComunModel::query()
+            ->with(['unidadPrincipal.agrupacion', 'creador', 'eliminador'])
+            ->where('proyecto_id', $proyectoId)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if (! $incluirEliminadas) {
+            $consulta->where('estado', '!=', EstadoMultaGastoComun::Eliminada->value);
+        }
+
+        return $consulta
+            ->get()
+            ->map(fn (MultaGastoComunModel $multa): MultaGastoComun => $this->aMulta($multa));
+    }
+
+    private function aMulta(MultaGastoComunModel $multa): MultaGastoComun
+    {
+        return new MultaGastoComun(
+            id: (string) $multa->getKey(),
+            proyectoId: (string) $multa->proyecto_id,
+            unidadPrincipalId: (string) $multa->unidad_principal_id,
+            unidadIdentificador: (string) ($multa->unidadPrincipal?->identificador ?? ''),
+            agrupacionNombre: $multa->unidadPrincipal?->agrupacion?->nombre,
+            monto: (int) $multa->monto,
+            motivo: (string) $multa->motivo,
+            estado: EstadoMultaGastoComun::tryFrom((string) $multa->estado) ?? EstadoMultaGastoComun::Pendiente,
+            creadoPorNombre: $multa->creador?->nombre,
+            creadoEn: $multa->created_at?->format(DateTimeInterface::ATOM) ?? '',
+            eliminadaPorNombre: $multa->eliminador?->nombre,
+            eliminadaEn: $multa->eliminada_at?->format(DateTimeInterface::ATOM),
+            pagadaEn: $multa->pagada_at?->format(DateTimeInterface::ATOM),
+        );
+    }
+
+    /** @param  string[]  $multaIds */
+    private function trasladarPresentacionesAnteriores(array $multaIds): void
+    {
+        $presentaciones = BoletaGastoComunMulta::query()
+            ->whereIn('multa_id', $multaIds)
+            ->where('estado', 'vigente')
+            ->get();
+
+        $boletasAfectadas = [];
+
+        foreach ($presentaciones as $presentacion) {
+            $boletasAfectadas[(string) $presentacion->boleta_id] = true;
+            $presentacion->update(['estado' => 'trasladada']);
+        }
+
+        foreach (array_keys($boletasAfectadas) as $boletaId) {
+            $this->recalcularMultasDeBoleta($boletaId);
+        }
+    }
+
+    private function recalcularMultasDeBoleta(string $boletaId): void
+    {
+        $boleta = BoletaGastoComunModel::query()->whereKey($boletaId)->first();
+
+        if ($boleta === null || $boleta->estado !== EstadoBoletaGastoComun::Pendiente->value) {
+            return;
+        }
+
+        $presentaciones = BoletaGastoComunMulta::query()
+            ->where('boleta_id', $boletaId)
+            ->where('estado', 'vigente')
+            ->whereHas('multa', fn ($query) => $query->where('estado', EstadoMultaGastoComun::Pendiente->value))
+            ->with('multa')
+            ->get();
+
+        $detalle = $presentaciones
+            ->map(static fn (BoletaGastoComunMulta $presentacion): string => (string) ($presentacion->multa?->motivo ?? 'Multa'))
+            ->values()
+            ->all();
+
+        $boleta->update([
+            'monto_multas' => (int) $presentaciones->sum('monto'),
+            'detalle_multas' => $detalle === [] ? null : $detalle,
+        ]);
+    }
+
+    private function assertMultaSinPagoEnCurso(string $proyectoId, string $multaId): void
+    {
+        $pagos = PagoGastoComunModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('estado', EstadoPagoGastoComun::Iniciado->value)
+            ->get(['multa_ids']);
+
+        foreach ($pagos as $pago) {
+            $ids = is_array($pago->multa_ids)
+                ? array_map(static fn ($id): string => (string) $id, $pago->multa_ids)
+                : [];
+
+            if (in_array($multaId, $ids, true)) {
+                throw MultaGastoComunInvalidaException::becauseConPagoEnCurso();
+            }
+        }
     }
 
     private function periodoNombre(string $periodo): string

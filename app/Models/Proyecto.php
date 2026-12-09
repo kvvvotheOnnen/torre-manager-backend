@@ -78,6 +78,11 @@ class Proyecto extends Model
         return $this->hasMany(PagoGastoComun::class);
     }
 
+    public function multasGastoComun(): HasMany
+    {
+        return $this->hasMany(MultaGastoComun::class);
+    }
+
     public function miembros(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'proyecto_usuario', 'proyecto_id', 'usuario_id')

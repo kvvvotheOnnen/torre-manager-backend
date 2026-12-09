@@ -26,6 +26,8 @@ final class BoletaGastoComun
         private readonly int $totalAPagar,
         private readonly EstadoBoletaGastoComun $estado,
         private readonly ?string $fechaGeneracion = null,
+        private readonly bool $puedePagarSoloGasto = true,
+        private readonly bool $multasPagadas = false,
     ) {}
 
     public function id(): string
@@ -131,5 +133,25 @@ final class BoletaGastoComun
     public function fechaGeneracion(): ?string
     {
         return $this->fechaGeneracion;
+    }
+
+    public function totalConMultas(): int
+    {
+        return $this->totalAPagar + $this->montoMultas;
+    }
+
+    public function puedePagarSoloGasto(): bool
+    {
+        return $this->puedePagarSoloGasto;
+    }
+
+    public function multasObligatorias(): bool
+    {
+        return $this->montoMultas > 0 && ! $this->puedePagarSoloGasto;
+    }
+
+    public function multasPagadas(): bool
+    {
+        return $this->multasPagadas;
     }
 }

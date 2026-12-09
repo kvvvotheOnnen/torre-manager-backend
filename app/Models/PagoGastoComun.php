@@ -19,6 +19,9 @@ final class PagoGastoComun extends Model
         'token_ws',
         'url_webpay',
         'monto',
+        'incluye_multas',
+        'monto_multas',
+        'multa_ids',
         'estado',
         'response_code',
         'estado_transbank',
@@ -36,6 +39,9 @@ final class PagoGastoComun extends Model
     {
         return [
             'monto' => 'integer',
+            'incluye_multas' => 'boolean',
+            'monto_multas' => 'integer',
+            'multa_ids' => 'array',
             'response_code' => 'integer',
             'installments_number' => 'integer',
             'transaccion_en' => 'datetime',
