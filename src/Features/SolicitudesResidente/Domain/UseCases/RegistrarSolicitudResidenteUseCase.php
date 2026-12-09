@@ -102,24 +102,27 @@ final class RegistrarSolicitudResidenteUseCase
 
     private function notificarNuevaSolicitud(DatosRegistroResidente $datos): void
     {
-        $destinatario = (string) config('services.resend.from', '');
+        $destinatarios = $this->registro->emailsAdministradoresProyecto($datos->proyectoId());
 
-        if ($destinatario === '') {
+        if ($destinatarios === []) {
             return;
         }
 
         $principal = $datos->principal();
+        $html = '<p>Se registró una nueva solicitud de ingreso pendiente de aprobación para la unidad '
+            .e($datos->unidadPrincipalId()).'.</p>'
+            .'<p>Solicitante principal: '.e($principal?->nombre() ?? '').'</p>';
 
-        try {
-            $this->correo->enviar(new Correo(
-                destinatario: $destinatario,
-                asunto: 'Nueva solicitud de ingreso de residente',
-                html: '<p>Se registró una nueva solicitud de ingreso pendiente de aprobación para la unidad '
-                    .e($datos->unidadPrincipalId()).'.</p>'
-                    .'<p>Solicitante principal: '.e($principal?->nombre() ?? '').'</p>',
-            ));
-        } catch (Throwable) {
-            // La notificación es best-effort: no debe bloquear el registro.
+        foreach ($destinatarios as $destinatario) {
+            try {
+                $this->correo->enviar(new Correo(
+                    destinatario: $destinatario,
+                    asunto: 'Nueva solicitud de ingreso de residente',
+                    html: $html,
+                ));
+            } catch (Throwable) {
+                // La notificación es best-effort: no debe bloquear el registro.
+            }
         }
     }
 }

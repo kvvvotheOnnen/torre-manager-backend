@@ -22,5 +22,8 @@ interface RegistroResidenteRepositoryInterface
 
     public function existeRut(string $rut): bool;
 
+    /** @return string[] */
+    public function emailsAdministradoresProyecto(string $proyectoId): array;
+
     public function crearCuentaYSolicitud(DatosRegistroResidente $datos): string;
 }

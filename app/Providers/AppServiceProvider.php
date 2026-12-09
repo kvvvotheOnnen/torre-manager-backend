@@ -32,6 +32,7 @@ use Features\Conserjes\Data\Repositories\ConserjeRepository;
 use Features\Conserjes\Domain\Repositories\ConserjeRepositoryInterface;
 use Features\ControlAcceso\Data\Repositories\ControlAccesoRepository;
 use Features\ControlAcceso\Domain\Repositories\ControlAccesoRepositoryInterface;
+use Features\Correo\Data\Repositories\CorreoLogRepository;
 use Features\Correo\Data\Repositories\CorreoResendRepository;
 use Features\Correo\Domain\Repositories\CorreoRepositoryInterface;
 use Features\Dashboard\Data\AutorizadorCapacidadesPorRol;
@@ -48,8 +49,6 @@ use Features\Empleados\Data\Repositories\EmpleadosRepository;
 use Features\Empleados\Domain\Repositories\EmpleadosRepositoryInterface;
 use Features\GastosComunes\Data\Listeners\NotificarBoletaGastoComun;
 use Features\GastosComunes\Data\Repositories\GastosComunesRepository;
-use Features\Pagos\Data\Services\TransbankWebpay;
-use Features\Pagos\Domain\Contracts\PasarelaWebpay;
 use Features\GastosComunes\Domain\Events\BoletaGastoComunGenerada;
 use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
 use Features\Infraestructura\Data\Repositories\InfraestructuraRepository;
@@ -66,6 +65,8 @@ use Features\Marketplace\Domain\Events\PublicacionRechazadaMarketplace;
 use Features\Marketplace\Domain\Repositories\MarketplaceRepositoryInterface;
 use Features\Notificaciones\Data\Repositories\NotificacionesRepository;
 use Features\Notificaciones\Domain\Repositories\NotificacionesRepositoryInterface;
+use Features\Pagos\Data\Services\TransbankWebpay;
+use Features\Pagos\Domain\Contracts\PasarelaWebpay;
 use Features\Paqueteria\Data\Listeners\NotificarPaqueteRegistrado;
 use Features\Paqueteria\Data\Listeners\NotificarPaqueteRetirado;
 use Features\Paqueteria\Data\Repositories\PaqueteriaRepository;
@@ -123,7 +124,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ExtractorPdfInterface::class, PdfTextExtractor::class);
         $this->app->bind(ModeloIARepositoryInterface::class, OllamaRepository::class);
         $this->app->bind(AuthRepositoryInterface::class, AuthRepository::class);
-        $this->app->bind(CorreoRepositoryInterface::class, CorreoResendRepository::class);
+        $this->app->bind(CorreoRepositoryInterface::class, function (): CorreoRepositoryInterface {
+            return config('correo.driver') === 'log'
+                ? new CorreoLogRepository
+                : new CorreoResendRepository;
+        });
         $this->app->bind(DashboardRepositoryInterface::class, DashboardRepository::class);
         $this->app->bind(EmpleadosRepositoryInterface::class, EmpleadosRepository::class);
         $this->app->bind(CatalogoFuncionesRepositoryInterface::class, CatalogoFuncionesEnConfig::class);

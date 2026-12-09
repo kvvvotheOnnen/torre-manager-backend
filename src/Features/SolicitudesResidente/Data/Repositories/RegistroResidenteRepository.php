@@ -5,6 +5,7 @@ namespace Features\SolicitudesResidente\Data\Repositories;
 use App\Models\Proyecto;
 use App\Models\SolicitudResidente as SolicitudResidenteModel;
 use App\Models\User;
+use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Auth\Domain\Entities\Rol;
 use Features\SolicitudesResidente\Domain\Entities\DatosRegistroResidente;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
@@ -79,6 +80,24 @@ final class RegistroResidenteRepository implements RegistroResidenteRepositoryIn
         return User::query()->where('rut', $rut)->exists();
     }
 
+    /** @return string[] */
+    public function emailsAdministradoresProyecto(string $proyectoId): array
+    {
+        $proyecto = Proyecto::query()->find($proyectoId);
+
+        if ($proyecto === null) {
+            return [];
+        }
+
+        return $proyecto->administradores()
+            ->get()
+            ->pluck('email')
+            ->filter(static fn ($email): bool => is_string($email) && $email !== '')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function crearCuentaYSolicitud(DatosRegistroResidente $datos): string
     {
         return DB::transaction(function () use ($datos): string {
@@ -88,7 +107,7 @@ final class RegistroResidenteRepository implements RegistroResidenteRepositoryIn
                 'nombre' => $principal->nombre(),
                 'email' => $principal->email(),
                 'password' => $datos->password(),
-                'rol' => $principal->tipoVinculo() === \Features\Acceso\Domain\Entities\TipoVinculo::Propietario
+                'rol' => $principal->tipoVinculo() === TipoVinculo::Propietario
                     ? Rol::Propietario->value
                     : Rol::Residente->value,
                 'proyecto_id' => null,

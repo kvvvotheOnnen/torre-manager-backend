@@ -5,12 +5,12 @@ namespace Tests\Feature;
 use App\Models\Agrupacion;
 use App\Models\Mascota;
 use App\Models\Proyecto;
-use App\Models\ProyectoUsuario;
 use App\Models\SolicitudResidente;
 use App\Models\UnidadPrincipal;
-use App\Models\UnidadUsuario;
 use App\Models\User;
 use Features\Auth\Domain\Entities\Rol;
+use Features\Correo\Domain\Entities\Correo;
+use Features\Correo\Domain\Repositories\CorreoRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -187,6 +187,36 @@ class RegistroResidenteTest extends TestCase
         $this->assertSame(1, Mascota::query()->count());
     }
 
+    public function test_notifica_por_correo_a_los_administradores_del_proyecto(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        $admin = $this->staff($proyecto);
+        $fake = new FakeCorreoRepository;
+        $this->app->instance(CorreoRepositoryInterface::class, $fake);
+
+        $this->postJson('/api/registro/solicitud', $this->payload($proyecto, $unidad))
+            ->assertCreated();
+
+        $this->assertCount(1, $fake->correos);
+        $this->assertSame($admin->email, $fake->correos[0]->destinatario());
+        $this->assertSame(
+            'Nueva solicitud de ingreso de residente',
+            $fake->correos[0]->asunto(),
+        );
+    }
+
+    public function test_no_envia_correo_si_el_proyecto_no_tiene_administradores(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        $fake = new FakeCorreoRepository;
+        $this->app->instance(CorreoRepositoryInterface::class, $fake);
+
+        $this->postJson('/api/registro/solicitud', $this->payload($proyecto, $unidad))
+            ->assertCreated();
+
+        $this->assertCount(0, $fake->correos);
+    }
+
     /** @return array{Proyecto, UnidadPrincipal} */
     private function estructura(string $nombre = 'Proyecto'): array
     {
@@ -244,5 +274,16 @@ class RegistroResidenteTest extends TestCase
         $usuario->proyectos()->attach($proyecto, ['rol' => Rol::Administrador->value, 'estado' => 'activo']);
 
         return $usuario;
+    }
+}
+
+final class FakeCorreoRepository implements CorreoRepositoryInterface
+{
+    /** @var Correo[] */
+    public array $correos = [];
+
+    public function enviar(Correo $correo): void
+    {
+        $this->correos[] = $correo;
     }
 }
