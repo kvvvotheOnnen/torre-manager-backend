@@ -36,6 +36,10 @@ final class AprobarReservaUseCase
             throw ReservaInvalidaException::porque('El monto no puede ser negativo.');
         }
 
+        if ($this->reservas->existeBloqueoActivo($reserva->espacioId(), $reserva->fecha())) {
+            throw ReservaNoDisponibleException::porqueElDiaEstaOcupado();
+        }
+
         $otraActiva = $this->reservas->existeReservaActiva($reserva->espacioId(), $reserva->fecha());
 
         if ($otraActiva) {

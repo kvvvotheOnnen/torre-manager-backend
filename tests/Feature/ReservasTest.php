@@ -11,6 +11,7 @@ use App\Models\UnidadUsuario;
 use App\Models\User;
 use Features\Reservas\Domain\Entities\EstadoReserva;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -54,6 +55,76 @@ final class ReservasTest extends TestCase
 
         $dias = collect($response->json('dias'))->keyBy('fecha');
         $this->assertSame($otro->nombre, $dias[$fechaOcupada]['reserva']['solicitante_nombre']);
+    }
+
+    public function test_calendario_bloquea_dias_pasados_y_permite_hoy_en_zona_chilena(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-15 23:30:00', 'America/Santiago'));
+
+        try {
+            [$proyecto, , $propietario, $espacio] = $this->estructura();
+            Sanctum::actingAs($propietario);
+            $headers = ['X-Proyecto-Id' => (string) $proyecto->getKey()];
+
+            $response = $this->getJson(
+                "/api/reservas/espacios/{$espacio->getKey()}/calendario?anio=2026&mes=12",
+                $headers,
+            )->assertOk();
+
+            $dias = collect($response->json('dias'))->keyBy('fecha');
+            $this->assertSame('pasado', $dias['2026-12-14']['estado']);
+            $this->assertSame('No disponible', $dias['2026-12-14']['estado_etiqueta']);
+            $this->assertSame('disponible', $dias['2026-12-15']['estado']);
+            $this->assertSame('disponible', $dias['2026-12-16']['estado']);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_no_permite_reservar_fechas_pasadas(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-15 23:30:00', 'America/Santiago'));
+
+        try {
+            [$proyecto, $unidad, $propietario, $espacio] = $this->estructura();
+            Sanctum::actingAs($propietario);
+
+            $this->postJson('/api/reservas', $this->payload(
+                $espacio,
+                $unidad,
+                '2026-12-14',
+            ), ['X-Proyecto-Id' => (string) $proyecto->getKey()])
+                ->assertStatus(422);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_calendario_conserva_estado_de_reserva_historica(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-15 23:30:00', 'America/Santiago'));
+
+        try {
+            [$proyecto, $unidad, $propietario, $espacio] = $this->estructura();
+            $this->crearReserva(
+                $proyecto,
+                $espacio,
+                $propietario,
+                '2026-12-14',
+                EstadoReserva::Aprobada,
+            );
+
+            Sanctum::actingAs($propietario);
+            $response = $this->getJson(
+                "/api/reservas/espacios/{$espacio->getKey()}/calendario?anio=2026&mes=12",
+                ['X-Proyecto-Id' => (string) $proyecto->getKey()],
+            )->assertOk();
+
+            $dias = collect($response->json('dias'))->keyBy('fecha');
+            $this->assertSame('propio', $dias['2026-12-14']['estado']);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_residente_solicita_reserva_con_terminos_y_capacidad_valida(): void

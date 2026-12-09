@@ -2,10 +2,12 @@
 
 namespace Features\Reservas\Data\Repositories;
 
+use App\Models\BloqueoReserva as BloqueoReservaModel;
 use App\Models\InstalacionExtra as InstalacionExtraModel;
 use App\Models\PagoReserva as PagoReservaModel;
 use App\Models\Reserva as ReservaModel;
 use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
+use Features\Reservas\Domain\Entities\BloqueoReserva;
 use Features\Reservas\Domain\Entities\EspacioReservable;
 use Features\Reservas\Domain\Entities\EstadoPagoReserva;
 use Features\Reservas\Domain\Entities\EstadoReserva;
@@ -24,6 +26,12 @@ final class ReservasRepository implements ReservasRepositoryInterface
         'unidadPrincipal',
         'usuario',
         'decididoPor',
+    ];
+
+    private const BLOQUEO_RELACIONES = [
+        'instalacionExtra',
+        'creadoPor',
+        'desbloqueadoPor',
     ];
 
     public function listarEspacios(string $proyectoId): array
@@ -270,6 +278,106 @@ final class ReservasRepository implements ReservasRepositoryInterface
             ->exists();
     }
 
+    public function bloqueosActivosDelMes(
+        string $espacioId,
+        string $fechaInicio,
+        string $fechaFin,
+    ): array {
+        return BloqueoReservaModel::query()
+            ->with(self::BLOQUEO_RELACIONES)
+            ->where('instalacion_extra_id', $espacioId)
+            ->where('activo', true)
+            ->whereBetween('fecha', [$fechaInicio, $fechaFin])
+            ->orderBy('fecha')
+            ->get()
+            ->map(fn (BloqueoReservaModel $model): BloqueoReserva => $this->aBloqueo($model))
+            ->all();
+    }
+
+    public function existeBloqueoActivo(string $espacioId, string $fecha): bool
+    {
+        return BloqueoReservaModel::query()
+            ->where('instalacion_extra_id', $espacioId)
+            ->whereDate('fecha', $fecha)
+            ->where('activo', true)
+            ->exists();
+    }
+
+    public function crearBloqueo(array $datos): BloqueoReserva
+    {
+        $bloqueo = BloqueoReservaModel::query()->create($datos);
+        $bloqueo->load(self::BLOQUEO_RELACIONES);
+
+        return $this->aBloqueo($bloqueo);
+    }
+
+    public function obtenerBloqueoActivo(string $id, string $proyectoId): BloqueoReserva
+    {
+        $bloqueo = BloqueoReservaModel::query()
+            ->with(self::BLOQUEO_RELACIONES)
+            ->whereKey($id)
+            ->where('proyecto_id', $proyectoId)
+            ->where('activo', true)
+            ->first();
+
+        if ($bloqueo === null) {
+            throw ReservaNoEncontradaException::porqueNoExiste();
+        }
+
+        return $this->aBloqueo($bloqueo);
+    }
+
+    public function desbloquearBloqueo(
+        string $id,
+        string $proyectoId,
+        string $usuarioId,
+    ): BloqueoReserva {
+        $bloqueo = BloqueoReservaModel::query()
+            ->whereKey($id)
+            ->where('proyecto_id', $proyectoId)
+            ->where('activo', true)
+            ->first();
+
+        if ($bloqueo === null) {
+            throw ReservaNoEncontradaException::porqueNoExiste();
+        }
+
+        $bloqueo->fill([
+            'activo' => false,
+            'desbloqueado_por' => $usuarioId,
+            'desbloqueado_en' => now(),
+        ])->save();
+
+        $bloqueo->load(self::BLOQUEO_RELACIONES);
+
+        return $this->aBloqueo($bloqueo);
+    }
+
+    public function listarBloqueos(
+        string $proyectoId,
+        ?string $espacioId = null,
+        ?bool $activo = null,
+    ): array {
+        $consulta = BloqueoReservaModel::query()
+            ->with(self::BLOQUEO_RELACIONES)
+            ->where('proyecto_id', $proyectoId)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if ($espacioId !== null) {
+            $consulta->where('instalacion_extra_id', $espacioId);
+        }
+
+        if ($activo !== null) {
+            $consulta->where('activo', $activo);
+        }
+
+        return $consulta
+            ->get()
+            ->map(fn (BloqueoReservaModel $model): BloqueoReserva => $this->aBloqueo($model))
+            ->all();
+    }
+
     public function listar(
         string $proyectoId,
         ?string $fecha = null,
@@ -445,6 +553,23 @@ final class ReservasRepository implements ReservasRepositoryInterface
             decididoPorNombre: $model->decididoPor?->nombre,
             decididoEn: $model->decidido_en?->toIso8601String(),
             creadoEn: $model->created_at?->toIso8601String(),
+        );
+    }
+
+    private function aBloqueo(BloqueoReservaModel $model): BloqueoReserva
+    {
+        return new BloqueoReserva(
+            id: (string) $model->getKey(),
+            proyectoId: (string) $model->proyecto_id,
+            espacioId: (string) $model->instalacion_extra_id,
+            espacioNombre: (string) ($model->instalacionExtra?->nombre ?? ''),
+            fecha: $model->fecha->format('Y-m-d'),
+            motivo: (string) $model->motivo,
+            activo: (bool) $model->activo,
+            creadoPorNombre: $model->creadoPor?->nombre,
+            creadoEn: $model->created_at?->toIso8601String(),
+            desbloqueadoPorNombre: $model->desbloqueadoPor?->nombre,
+            desbloqueadoEn: $model->desbloqueado_en?->toIso8601String(),
         );
     }
 

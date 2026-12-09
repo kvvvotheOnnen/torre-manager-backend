@@ -3,6 +3,7 @@
 namespace Features\Reservas\Domain\Repositories;
 
 use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
+use Features\Reservas\Domain\Entities\BloqueoReserva;
 use Features\Reservas\Domain\Entities\EspacioReservable;
 use Features\Reservas\Domain\Entities\EstadoPagoReserva;
 use Features\Reservas\Domain\Entities\EstadoReserva;
@@ -66,6 +67,33 @@ interface ReservasRepositoryInterface
     public function reservasActivasDelMes(string $espacioId, string $fechaInicio, string $fechaFin): array;
 
     public function existeReservaActiva(string $espacioId, string $fecha): bool;
+
+    /** @return BloqueoReserva[] */
+    public function bloqueosActivosDelMes(
+        string $espacioId,
+        string $fechaInicio,
+        string $fechaFin,
+    ): array;
+
+    public function existeBloqueoActivo(string $espacioId, string $fecha): bool;
+
+    /** @param array<string, mixed> $datos */
+    public function crearBloqueo(array $datos): BloqueoReserva;
+
+    public function obtenerBloqueoActivo(string $id, string $proyectoId): BloqueoReserva;
+
+    public function desbloquearBloqueo(
+        string $id,
+        string $proyectoId,
+        string $usuarioId,
+    ): BloqueoReserva;
+
+    /** @return BloqueoReserva[] */
+    public function listarBloqueos(
+        string $proyectoId,
+        ?string $espacioId = null,
+        ?bool $activo = null,
+    ): array;
 
     /**
      * @return Reserva[]

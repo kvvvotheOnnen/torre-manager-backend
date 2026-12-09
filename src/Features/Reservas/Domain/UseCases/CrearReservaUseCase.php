@@ -68,6 +68,10 @@ final class CrearReservaUseCase
             throw AccionReservaNoPermitidaException::porqueNoHabitaLaUnidad();
         }
 
+        if ($this->reservas->existeBloqueoActivo($espacioId, $fecha)) {
+            throw ReservaNoDisponibleException::porqueElDiaEstaOcupado();
+        }
+
         if ($this->reservas->existeReservaActiva($espacioId, $fecha)) {
             throw ReservaNoDisponibleException::porqueElDiaEstaOcupado();
         }

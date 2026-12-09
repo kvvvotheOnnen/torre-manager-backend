@@ -9,6 +9,7 @@ final class DiaCalendario
         private readonly EstadoDia $estado,
         private readonly bool $esPropia,
         private readonly ?Reserva $reserva,
+        private readonly ?BloqueoReserva $bloqueo = null,
     ) {}
 
     public function fecha(): string
@@ -29,5 +30,10 @@ final class DiaCalendario
     public function reserva(): ?Reserva
     {
         return $this->reserva;
+    }
+
+    public function bloqueo(): ?BloqueoReserva
+    {
+        return $this->bloqueo;
     }
 }

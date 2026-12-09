@@ -64,6 +64,7 @@ return [
             'acciones' => [
                 'gestionar' => 'reservas.gestionar',
                 'configurar_precio' => 'reservas.configurar_precio',
+                'bloquear_dias' => 'reservas.bloquear',
             ],
             'ambito' => 'proyecto',
             'ruta' => '/reservas',
@@ -78,6 +79,7 @@ return [
             'acciones' => [
                 'gestionar' => 'reservas.gestionar',
                 'configurar_precio' => 'reservas.configurar_precio',
+                'bloquear_dias' => 'reservas.bloquear',
             ],
             'ambito' => 'proyecto',
             'ruta' => '/reservas',
