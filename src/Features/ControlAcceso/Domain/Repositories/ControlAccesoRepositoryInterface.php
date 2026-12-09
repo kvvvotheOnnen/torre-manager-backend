@@ -20,6 +20,9 @@ interface ControlAccesoRepositoryInterface
 
     public function contarAccesosAbiertos(string $proyectoId): int;
 
+    /** @return Visita[] */
+    public function listarVisitasPasadas(string $proyectoId, string $fechaHoy): array;
+
     public function obtenerVisita(string $id, string $proyectoId): ?Visita;
 
     /** @param array<string, mixed> $datos */

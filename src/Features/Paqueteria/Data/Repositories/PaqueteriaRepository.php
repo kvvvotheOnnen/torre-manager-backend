@@ -31,7 +31,7 @@ final class PaqueteriaRepository implements PaqueteriaRepositoryInterface
             'registrado_por' => $datos['registrado_por'],
         ]);
 
-        $paquete->load('unidadPrincipal');
+        $paquete->load(['unidadPrincipal', 'residente']);
 
         return PaqueteDto::fromModel($paquete)->toEntity();
     }
@@ -39,7 +39,7 @@ final class PaqueteriaRepository implements PaqueteriaRepositoryInterface
     public function obtenerPorId(string $paqueteId): ?PaqueteEntity
     {
         $paquete = Paquete::query()
-            ->with('unidadPrincipal')
+            ->with(['unidadPrincipal', 'residente'])
             ->find($paqueteId);
 
         return $paquete !== null ? PaqueteDto::fromModel($paquete)->toEntity() : null;
@@ -66,7 +66,7 @@ final class PaqueteriaRepository implements PaqueteriaRepositoryInterface
             }
 
             $paquetes = $query
-                ->with(['unidadPrincipal', 'registradoPor'])
+                ->with(['unidadPrincipal', 'residente', 'registradoPor'])
                 ->orderByDesc('fecha_recepcion')
                 ->get();
         } else {
@@ -117,9 +117,7 @@ final class PaqueteriaRepository implements PaqueteriaRepositoryInterface
             'retirado_por_nombre' => $retiradoPorNombre,
         ]);
 
-        $paquete->load('unidadPrincipal');
-
-        return PaqueteDto::fromModel($paquete->fresh())->toEntity();
+        return PaqueteDto::fromModel($paquete->fresh(['unidadPrincipal', 'residente']))->toEntity();
     }
 
     public function reasignarUnidadDePaquetesPendientes(
@@ -189,8 +187,6 @@ final class PaqueteriaRepository implements PaqueteriaRepositoryInterface
             $this->almacen->eliminar($fotoAnterior);
         }
 
-        $paquete->load('unidadPrincipal');
-
-        return PaqueteDto::fromModel($paquete->fresh())->toEntity();
+        return PaqueteDto::fromModel($paquete->fresh(['unidadPrincipal', 'residente']))->toEntity();
     }
 }

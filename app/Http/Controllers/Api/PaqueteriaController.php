@@ -245,6 +245,7 @@ final class PaqueteriaController extends Controller
             'unidad_principal_id' => $paquete->unidadPrincipalId(),
             'unidad' => $paquete->unidadIdentificador(),
             'residente_id' => $paquete->residenteId(),
+            'residente_nombre' => $paquete->residenteNombre(),
             'descripcion' => $paquete->descripcion(),
             'remitente' => $paquete->remitente(),
             'foto_url' => $paquete->fotoPath() !== null
