@@ -87,6 +87,16 @@ gratuita sin pasarela.
 - Se agregó una prueba que crea reservas con distintas fechas de creación y
   verifica el orden devuelto por `/api/reservas/mis-reservas`.
 
+### Residente de test adicional
+
+- `DatabaseSeeder` crea ahora a `residente2@torremanager.test` con contraseña
+  `password`, rol residente, membresía activa en Vanguardia Center y vínculo
+  de arrendatario con `Unidad-805`.
+- El email y la contraseña pueden sobreescribirse con `RESIDENTE2_EMAIL` y
+  `RESIDENTE2_PASSWORD`.
+- Se actualizó `SeederVanguardiaTest` para cubrir el nuevo usuario, la
+  membresía y el vínculo de unidad.
+
 ## Verificación
 
 - `php artisan test --filter=Reservas`: 17 pruebas aprobadas.
