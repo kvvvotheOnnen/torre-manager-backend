@@ -40,3 +40,13 @@ Antes, la API permitía generar un "reporte oficial" del día actual, lo que pro
 - Configurar bucket privado y credenciales de reportes en producción.
 - Definir política de retención/lifecycle para los PDFs históricos.
 - Mantener el scheduler con `--force` deshabilitado: el flujo oficial solo genera fechas cerradas.
+
+## Ajuste posterior: disco `reportes` compatible con S3 de dev
+
+- El disco `reportes` usaba `storage_path('app/reportes')` como `root` también en S3. Laravel interpreta `root` como prefijo de keys, por lo que los objetos habrían quedado bajo un prefijo absoluto dependiente del servidor.
+- Ahora el `root` es condicional: `''` con `REPORTES_DRIVER=s3` y `storage_path('app/reportes')` en local, preservando los PDFs locales existentes.
+- Se agregó fallback a la configuración general `AWS_*` para `bucket`, `url`, `endpoint` y `use_path_style_endpoint` (además de `key`, `secret` y `region`). Así dev puede reutilizar su bucket y credenciales existentes con solo definir `REPORTES_DRIVER=s3`.
+- Decisión: selección explícita del driver vía `REPORTES_DRIVER`; no se autoactiva S3 por presencia de `AWS_BUCKET`.
+- Verificación local: `ReportesDiariosTest` (13 pruebas), Pint y comprobación de `config('filesystems.disks.reportes')` en modo local y con `REPORTES_DRIVER=s3`.
+- Pendiente: al mergear a `dev`, agregar `REPORTES_DRIVER=s3` al `.env`, recrear `app-staging` y `scheduler-staging`, ejecutar `config:cache` y validar escritura/lectura en el bucket antes de la prueba end-to-end.
+
