@@ -3,23 +3,32 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CambioUnidad\AnexarResidenteRequest;
 use App\Http\Requests\CambioUnidad\MoverResidenteRequest;
 use Features\Acceso\Domain\Entities\CambioUnidadHistorial;
+use Features\Acceso\Domain\Entities\ResidenteSinUnidad;
+use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Acceso\Domain\Entities\UnidadConOcupantesActivos;
 use Features\Acceso\Domain\Entities\VinculoUnidad;
+use Features\Acceso\Domain\Exceptions\ResidenteNoElegibleException;
+use Features\Acceso\Domain\Exceptions\ResidenteNoEncontradoException;
+use Features\Acceso\Domain\Exceptions\ResidenteYaVinculadoException;
 use Features\Acceso\Domain\Exceptions\SeparacionRolesException;
 use Features\Acceso\Domain\Exceptions\UnidadNoDisponibleException;
 use Features\Acceso\Domain\Exceptions\UnidadOcupadaException;
 use Features\Acceso\Domain\Exceptions\VinculoNoEncontradoException;
 use Features\Acceso\Domain\Exceptions\VinculoNoModificableException;
+use Features\Acceso\Domain\UseCases\AnexarResidenteExistenteUseCase;
 use Features\Acceso\Domain\UseCases\LiberarUnidadUseCase;
 use Features\Acceso\Domain\UseCases\ListarHistorialCambioUnidadUseCase;
 use Features\Acceso\Domain\UseCases\ListarOcupantesConUnidadUseCase;
+use Features\Acceso\Domain\UseCases\ListarResidentesSinUnidadUseCase;
 use Features\Acceso\Domain\UseCases\ListarUnidadesConOcupantesUseCase;
 use Features\Acceso\Domain\UseCases\MoverResidenteDeUnidadUseCase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use InvalidArgumentException;
 use Throwable;
 
 final class CambioUnidadResidenteController extends Controller
@@ -30,6 +39,8 @@ final class CambioUnidadResidenteController extends Controller
         private readonly MoverResidenteDeUnidadUseCase $mover,
         private readonly LiberarUnidadUseCase $liberar,
         private readonly ListarHistorialCambioUnidadUseCase $listarHistorial,
+        private readonly ListarResidentesSinUnidadUseCase $listarResidentes,
+        private readonly AnexarResidenteExistenteUseCase $anexarResidente,
     ) {}
 
     public function ocupantes(Request $request): JsonResponse
@@ -76,6 +87,45 @@ final class CambioUnidadResidenteController extends Controller
                 ),
             ),
         ]);
+    }
+
+    public function residentesSinUnidad(Request $request): JsonResponse
+    {
+        $datos = $request->validate([
+            'email' => ['required', 'string', 'min:3', 'max:120'],
+        ]);
+
+        return response()->json([
+            'residentes' => array_map(
+                fn (ResidenteSinUnidad $residente): array => $this->serializarResidente($residente),
+                $this->listarResidentes->execute((string) $datos['email']),
+            ),
+        ]);
+    }
+
+    public function anexar(AnexarResidenteRequest $request): JsonResponse
+    {
+        $proyectoId = $this->proyectoId($request);
+
+        if ($proyectoId === null) {
+            return $this->proyectoSinEncontrar();
+        }
+
+        try {
+            $vinculo = $this->anexarResidente->execute(
+                (string) $request->validated('unidad_principal_id'),
+                (string) $request->validated('usuario_id'),
+                $proyectoId,
+                TipoVinculo::from((string) $request->validated('tipo_vinculo')),
+                (string) $request->user()->getAuthIdentifier(),
+            );
+        } catch (Throwable $exception) {
+            return $this->respuestaError($exception) ?? throw $exception;
+        }
+
+        return response()->json([
+            'vinculo' => $this->serializarVinculo($vinculo),
+        ], 201);
     }
 
     public function mover(MoverResidenteRequest $request, string $vinculoId): JsonResponse
@@ -132,7 +182,7 @@ final class CambioUnidadResidenteController extends Controller
         }
 
         $datos = $request->validate([
-            'tipo' => ['nullable', 'string', Rule::in(['mover', 'liberar'])],
+            'tipo' => ['nullable', 'string', Rule::in(['mover', 'liberar', 'anexar'])],
         ]);
 
         return response()->json([
@@ -150,10 +200,14 @@ final class CambioUnidadResidenteController extends Controller
     {
         $status = match (true) {
             $exception instanceof UnidadNoDisponibleException,
-            $exception instanceof VinculoNoEncontradoException => 404,
-            $exception instanceof UnidadOcupadaException => 409,
+            $exception instanceof VinculoNoEncontradoException,
+            $exception instanceof ResidenteNoEncontradoException => 404,
+            $exception instanceof UnidadOcupadaException,
+            $exception instanceof ResidenteYaVinculadoException => 409,
             $exception instanceof VinculoNoModificableException,
-            $exception instanceof SeparacionRolesException => 422,
+            $exception instanceof SeparacionRolesException,
+            $exception instanceof ResidenteNoElegibleException,
+            $exception instanceof InvalidArgumentException => 422,
             default => null,
         };
 
@@ -172,6 +226,18 @@ final class CambioUnidadResidenteController extends Controller
     private function proyectoSinEncontrar(): JsonResponse
     {
         return response()->json(['message' => 'Proyecto no encontrado.'], 404);
+    }
+
+    /** @return array<string, mixed> */
+    private function serializarResidente(ResidenteSinUnidad $residente): array
+    {
+        return [
+            'usuario_id' => $residente->usuarioId(),
+            'nombre' => $residente->nombre(),
+            'email' => $residente->email(),
+            'rut' => $residente->rut(),
+            'rol' => $residente->rol(),
+        ];
     }
 
     /** @return array<string, mixed> */

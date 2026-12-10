@@ -150,9 +150,14 @@ Route::middleware(['auth:sanctum', 'role.proyecto:administrador,superadmin', 'pu
     Route::delete('vinculos/{vinculo}', [VinculoUnidadController::class, 'destroy'])->whereNumber('vinculo');
 });
 
-Route::middleware(['auth:sanctum', 'puede_alguna:residentes.cambiar_unidad,residentes.liberar_unidad'])->prefix('admin/cambio-unidad')->group(function (): void {
+Route::middleware(['auth:sanctum', 'puede_alguna:residentes.cambiar_unidad,residentes.liberar_unidad,residentes.anexar'])->prefix('admin/cambio-unidad')->group(function (): void {
     Route::get('ocupantes', [CambioUnidadResidenteController::class, 'ocupantes']);
     Route::get('unidades', [CambioUnidadResidenteController::class, 'unidades']);
+});
+
+Route::middleware(['auth:sanctum', 'puede:residentes.anexar'])->prefix('admin/cambio-unidad')->group(function (): void {
+    Route::get('residentes-sin-unidad', [CambioUnidadResidenteController::class, 'residentesSinUnidad']);
+    Route::post('anexar', [CambioUnidadResidenteController::class, 'anexar']);
 });
 
 Route::middleware(['auth:sanctum', 'puede:residentes.cambiar_unidad'])->prefix('admin/cambio-unidad')->group(function (): void {
