@@ -1,0 +1,257 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Agrupacion;
+use App\Models\BoletaGastoComun;
+use App\Models\HistorialCambioUnidadResidente;
+use App\Models\MultaGastoComun;
+use App\Models\PagoGastoComun;
+use App\Models\Paquete;
+use App\Models\PeriodoGastoComun;
+use App\Models\Proyecto;
+use App\Models\ReporteDiario;
+use App\Models\SolicitudResidente;
+use App\Models\UnidadPrincipal;
+use App\Models\UnidadUsuario;
+use App\Models\User;
+use App\Models\Votacion;
+use App\Models\VotacionOpcion;
+use App\Models\VotacionVoto;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class ReportesDiariosTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const FECHA = '2026-12-10';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-10 12:00:00', 'America/Santiago'));
+        Storage::fake('reportes');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_genera_reporte_diario_con_pdf_y_metricas(): void
+    {
+        [$proyecto, $unidad, $admin, $residente] = $this->estructura();
+
+        $this->crearEventos($proyecto, $unidad, $admin, $residente);
+
+        $this->artisan('reportes:generar-diario', [
+            '--fecha' => self::FECHA,
+            '--proyecto' => $proyecto->getKey(),
+        ])->assertSuccessful();
+
+        $reporte = ReporteDiario::query()->firstOrFail();
+
+        $this->assertSame('generado', $reporte->estado);
+        $this->assertSame(self::FECHA, $reporte->fecha->format('Y-m-d'));
+        $this->assertSame(1, $reporte->datos['resumen']['multas']);
+        $this->assertSame(1, $reporte->datos['resumen']['pagos_gastos_comunes']);
+        $this->assertSame(1, $reporte->datos['resumen']['solicitudes_creadas']);
+        $this->assertSame(1, $reporte->datos['resumen']['solicitudes_decididas']);
+        $this->assertSame(1, $reporte->datos['resumen']['cambios_unidad']);
+        $this->assertSame(1, $reporte->datos['resumen']['paquetes_recibidos']);
+        $this->assertSame(1, $reporte->datos['resumen']['paquetes_retirados']);
+        $this->assertSame(1, $reporte->datos['resumen']['votaciones_iniciadas']);
+        $this->assertSame(1, $reporte->datos['resumen']['votos']);
+
+        $ruta = 'reportes/'.$proyecto->getKey().'/'.self::FECHA.'.pdf';
+        $this->assertTrue(Storage::disk('reportes')->exists($ruta));
+        $this->assertStringStartsWith(
+            '%PDF',
+            Storage::disk('reportes')->get($ruta),
+        );
+    }
+
+    public function test_lista_y_descarga_el_reporte_para_el_admin_del_proyecto(): void
+    {
+        [$proyecto, $unidad, $admin, $residente] = $this->estructura();
+        $this->crearEventos($proyecto, $unidad, $admin, $residente);
+
+        $this->artisan('reportes:generar-diario', [
+            '--fecha' => self::FECHA,
+            '--proyecto' => $proyecto->getKey(),
+        ])->assertSuccessful();
+
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/admin/reportes-diarios?fecha='.self::FECHA, $this->cabecera($proyecto))
+            ->assertOk()
+            ->assertJsonPath('reportes.0.fecha', self::FECHA)
+            ->assertJsonPath('reportes.0.estado', 'generado');
+
+        $this->get(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/descargar',
+            $this->cabecera($proyecto),
+        )->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        Sanctum::actingAs($residente);
+
+        $this->getJson('/api/admin/reportes-diarios', $this->cabecera($proyecto))
+            ->assertForbidden();
+    }
+
+    public function test_generar_dos_veces_no_duplica_el_reporte(): void
+    {
+        [$proyecto, $unidad, $admin, $residente] = $this->estructura();
+        $this->crearEventos($proyecto, $unidad, $admin, $residente);
+
+        $this->artisan('reportes:generar-diario', [
+            '--fecha' => self::FECHA,
+            '--proyecto' => $proyecto->getKey(),
+        ])->assertSuccessful();
+
+        $this->artisan('reportes:generar-diario', [
+            '--fecha' => self::FECHA,
+            '--proyecto' => $proyecto->getKey(),
+        ])->assertSuccessful();
+
+        $this->assertSame(1, ReporteDiario::query()->count());
+    }
+
+    /** @return array{0: Proyecto, 1: UnidadPrincipal, 2: User, 3: User} */
+    private function estructura(): array
+    {
+        $proyecto = Proyecto::factory()->create(['estado' => 'completo']);
+        $agrupacion = Agrupacion::factory()->for($proyecto)->create(['nombre' => 'Torre A']);
+        $unidad = UnidadPrincipal::factory()->for($agrupacion)->create(['identificador' => 'Torre A-101']);
+
+        $admin = User::factory()->administrador()->create(['proyecto_id' => $proyecto->getKey()]);
+        $admin->proyectos()->attach($proyecto, ['rol' => 'administrador', 'estado' => 'activo']);
+
+        $residente = User::factory()->create([
+            'nombre' => 'Residente Demo',
+            'rol' => 'residente',
+            'proyecto_id' => $proyecto->getKey(),
+        ]);
+        $residente->proyectos()->attach($proyecto, ['rol' => 'residente', 'estado' => 'activo']);
+        UnidadUsuario::query()->create([
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $residente->getKey(),
+            'tipo_vinculo' => 'residente',
+            'fecha_inicio' => self::FECHA,
+            'es_actual' => true,
+        ]);
+
+        return [$proyecto, $unidad, $admin, $residente];
+    }
+
+    private function crearEventos(
+        Proyecto $proyecto,
+        UnidadPrincipal $unidad,
+        User $admin,
+        User $residente,
+    ): void {
+        MultaGastoComun::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'monto' => 30000,
+            'motivo' => 'Ruidos molestos',
+            'estado' => 'pendiente',
+            'created_by' => $admin->getKey(),
+        ]);
+
+        $periodo = PeriodoGastoComun::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'periodo' => '2026-12',
+            'total_gastos_ordinarios' => 100000,
+            'total_gastos_extraordinarios' => 0,
+            'tasa_fondo_reserva' => 0,
+            'tasa_interes_mora' => 0,
+            'tarifa_m3_agua_caliente' => 0,
+            'estado' => 'generado',
+        ]);
+
+        $boleta = BoletaGastoComun::query()->create([
+            'periodo_id' => $periodo->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'estado' => 'pagada',
+        ]);
+
+        PagoGastoComun::query()->create([
+            'boleta_id' => $boleta->getKey(),
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $residente->getKey(),
+            'buy_order' => 'GC-REPORTE-1',
+            'session_id' => 'SESSION-REPORTE-1',
+            'monto' => 100000,
+            'estado' => 'aprobado',
+            'pagado_en' => now(),
+        ]);
+
+        SolicitudResidente::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'tipo_solicitud' => 'propietario',
+            'origen' => 'autoregistro',
+            'estado' => 'rechazada',
+            'motivo_rechazo' => 'Documentación incompleta',
+            'solicitado_por_id' => $residente->getKey(),
+            'decidido_por_id' => $admin->getKey(),
+            'decidido_at' => now(),
+        ]);
+
+        HistorialCambioUnidadResidente::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'usuario_id' => $admin->getKey(),
+            'tipo' => 'cambio',
+            'resumen' => 'Cambio de unidad de prueba',
+            'datos' => ['unidad_anterior' => 'Torre A-101'],
+        ]);
+
+        Paquete::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'residente_id' => $residente->getKey(),
+            'descripcion' => 'Caja de prueba',
+            'remitente' => 'Chilexpress',
+            'fecha_recepcion' => now(),
+            'fecha_retiro' => now(),
+            'estado' => 'retirado',
+            'retirado_por_nombre' => 'Residente Demo',
+            'registrado_por' => $admin->getKey(),
+        ]);
+
+        $votacion = Votacion::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'titulo' => 'Votación de prueba',
+            'descripcion' => 'Decisión de prueba',
+            'fecha_inicio' => self::FECHA,
+            'fecha_fin' => self::FECHA,
+            'created_by' => $admin->getKey(),
+        ]);
+
+        $opcion = VotacionOpcion::query()->create([
+            'votacion_id' => $votacion->getKey(),
+            'etiqueta' => 'A favor',
+            'orden' => 1,
+        ]);
+
+        VotacionVoto::query()->create([
+            'votacion_id' => $votacion->getKey(),
+            'opcion_id' => $opcion->getKey(),
+            'usuario_id' => $residente->getKey(),
+        ]);
+    }
+
+    /** @return array<string, string> */
+    private function cabecera(Proyecto $proyecto): array
+    {
+        return ['X-Proyecto-Id' => (string) $proyecto->getKey()];
+    }
+}

@@ -64,6 +64,22 @@ return [
             'report' => false,
         ],
 
+        'reportes' => [
+            'driver' => env('REPORTES_DRIVER', 'local'),
+            'root' => storage_path('app/reportes'),
+            'key' => env('REPORTES_AWS_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
+            'secret' => env('REPORTES_AWS_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
+            'region' => env('REPORTES_AWS_DEFAULT_REGION', env('AWS_DEFAULT_REGION', 'us-east-1')),
+            'bucket' => env('REPORTES_AWS_BUCKET'),
+            'url' => env('REPORTES_AWS_URL'),
+            'endpoint' => env('REPORTES_AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('REPORTES_AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'visibility' => 'private',
+            'options' => ['ACL' => 'bucket-owner-full-control'],
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

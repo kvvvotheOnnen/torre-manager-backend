@@ -1,0 +1,47 @@
+# 2026-12-10 - Reportes diarios por proyecto (Backend)
+
+## Contexto
+
+Se creó la rama `feature/koke/reportes/2026-12-10` a partir de la rama de Martin para agregar un reporte diario de operaciones por condominio, con generación de PDF en backend y respaldo en almacenamiento privado (S3 en despliegues).
+
+## Cambios realizados
+
+- Migración `reportes_diarios`: proyecto, fecha, estado, ruta, tamaño, generado_at, error y datos JSON; unique por proyecto/fecha.
+- Configuración `config/reportes.php` y disco `reportes` en `config/filesystems.php`, con soporte local y S3 privado.
+- Feature `Reportes`:
+  - Agregador diario de multas, pagos de gasto común, solicitudes, cambios de unidad, paquetería y votaciones.
+  - Generación de PDF con `dompdf/dompdf`, sin dependencia de GD.
+  - Almacén de reportes con lectura, existencia y URL temporal.
+  - Casos de uso de generar, listar, obtener y descargar.
+- Comando `reportes:generar-diario` y scheduler diario a las 00:10 `America/Santiago`.
+- Endpoints admin:
+  - `GET /api/admin/reportes-diarios`
+  - `GET /api/admin/reportes-diarios/{fecha}/descargar`
+  - `POST /api/admin/reportes-diarios/{fecha}/generar`
+- Nuevo módulo general `reportes` y capacidades `reportes.ver_diario` y `reportes.generar`.
+- Tests de generación, PDF, listado, descarga, permisos e idempotencia.
+
+## Decisiones de diseño
+
+- El reporte se genera en backend y se guarda como snapshot PDF + JSON de métricas.
+- El PDF usa tablas y texto; no se incorporan imágenes raster para no depender de GD.
+- En desarrollo/local el disco de reportes es local y privado; en staging/producción se configura S3 privado.
+- El reporte es por proyecto y por día; los votos resuelven todas las unidades activas del votante.
+- La generación es idempotente por proyecto/fecha y no duplica reportes.
+
+## Verificación
+
+- `php artisan test --filter=ReportesDiariosTest`: 3 pruebas aprobadas.
+- `php artisan test --filter=Dashboard`: 23 pruebas aprobadas.
+- `php artisan test --filter=GastosComunes`: 35 pruebas aprobadas.
+- `php artisan test --filter=RegistroResidente`: 10 pruebas aprobadas.
+- `vendor/bin/pint --dirty`: aplicado.
+- Suite completa: 352 pruebas aprobadas; los 29 errores restantes son los permisos preexistentes de `storage/framework/testing` del entorno local.
+
+## Pendientes
+
+- Crear el bucket privado y las credenciales `REPORTES_AWS_*` en producción.
+- Configurar el prefijo privado de reportes en staging.
+- Definir política de retención/lifecycle de S3.
+- Validar el PDF con datos reales y revisar el diseño final con el equipo.
+- Configurar `REPORTES_DRIVER=s3` y `REPORTES_DISCO=reportes` en los `.env` de servidores.

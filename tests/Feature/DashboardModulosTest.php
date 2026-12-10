@@ -31,7 +31,7 @@ class DashboardModulosTest extends TestCase
 
         $modulos = collect($response->json('modulos'));
 
-        $this->assertCount(13, $modulos);
+        $this->assertCount(14, $modulos);
         $this->assertNull($modulos->firstWhere('id', 'infraestructura'));
         $this->assertNull($modulos->firstWhere('id', 'personas_externas_oficios'));
 
@@ -49,6 +49,7 @@ class DashboardModulosTest extends TestCase
             'servicios_recomendados',
             'marketplace',
             'votaciones',
+            'reportes',
         ] as $id) {
             $modulo = $modulos->firstWhere('id', $id);
             $this->assertNotNull($modulo, "Falta el módulo global {$id}.");
@@ -73,7 +74,7 @@ class DashboardModulosTest extends TestCase
             $response->assertOk();
             $modulos = collect($response->json('modulos'));
 
-            $this->assertCount(13, $modulos);
+            $this->assertCount(14, $modulos);
             $this->assertNull($modulos->firstWhere('id', 'infraestructura'));
 
             foreach ([
@@ -105,7 +106,7 @@ class DashboardModulosTest extends TestCase
 
         $modulos = collect($response->json('modulos'));
 
-        $this->assertCount(13, $modulos);
+        $this->assertCount(14, $modulos);
         $infraestructura = $modulos->firstWhere('id', 'infraestructura');
         $this->assertTrue($infraestructura['habilitado']);
         $this->assertSame('proyecto', $infraestructura['tipo']);

@@ -28,3 +28,8 @@ Schedule::command('reservas:expirar-pagos')
 Schedule::command('sanctum:prune-expired --hours=24')
     ->dailyAt('03:30')
     ->withoutOverlapping();
+
+Schedule::command('reportes:generar-diario')
+    ->dailyAt('00:10')
+    ->timezone('America/Santiago')
+    ->withoutOverlapping();
