@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Superadmin;
 
 use Features\Dashboard\Domain\Entities\ModuloGeneral;
+use Features\Superadmin\Domain\Entities\TipoCondominio;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -21,7 +22,11 @@ class GuardarPasoProyectoBorradorRequest extends FormRequest
         return [
             'nombre' => ['sometimes', 'string', 'max:255'],
             'descripcion' => ['sometimes', 'nullable', 'string', 'max:1000'],
-            'tipo_condominio' => ['sometimes', 'string', 'in:torres,casas,edificio,mixto'],
+            'tipo_condominio' => [
+                'sometimes',
+                'string',
+                Rule::in(self::tiposCreables()),
+            ],
 
             'agrupaciones' => ['sometimes', 'array', 'min:1'],
             'agrupaciones.*.nombre' => ['required_with:agrupaciones', 'string', 'max:255'],
@@ -68,5 +73,14 @@ class GuardarPasoProyectoBorradorRequest extends FormRequest
             'reset_estructura' => ['sometimes', 'boolean'],
             'finalizar' => ['sometimes', 'boolean'],
         ];
+    }
+
+    /** @return string[] */
+    private static function tiposCreables(): array
+    {
+        return array_map(
+            static fn (TipoCondominio $tipo): string => $tipo->value,
+            TipoCondominio::creables(),
+        );
     }
 }

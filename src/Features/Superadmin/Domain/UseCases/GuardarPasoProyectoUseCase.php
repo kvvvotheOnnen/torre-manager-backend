@@ -77,6 +77,10 @@ final class GuardarPasoProyectoUseCase
                 throw new InvalidArgumentException('El tipo de condominio no es válido.');
             }
 
+            if (! $tipo->puedeCrearse()) {
+                throw new InvalidArgumentException('El tipo de condominio seleccionado no está disponible para nuevos proyectos.');
+            }
+
             if ($tipo !== $actual->tipoCondominio()) {
                 $resetEstructura = true;
             }

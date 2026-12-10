@@ -63,6 +63,10 @@ final class CrearProyectoYAsignarAdministradoresUseCase
             throw new InvalidArgumentException('El tipo de condominio no es válido.');
         }
 
+        if (! $tipo->puedeCrearse()) {
+            throw new InvalidArgumentException('El tipo de condominio seleccionado no está disponible para nuevos proyectos.');
+        }
+
         $modulosValidos = [];
         foreach ($modulos as $modulo) {
             $enum = ModuloSistema::tryFrom((string) $modulo);
