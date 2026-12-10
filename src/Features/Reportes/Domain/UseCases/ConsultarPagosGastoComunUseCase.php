@@ -43,8 +43,12 @@ final class ConsultarPagosGastoComunUseCase
         };
     }
 
-    public function consultar(string $proyectoId, PeriodoPagos $rango): ReportePagosGastoComun
-    {
+    public function consultar(
+        string $proyectoId,
+        PeriodoPagos $rango,
+        bool $parcial = false,
+        ?string $datosHasta = null,
+    ): ReportePagosGastoComun {
         $nombre = $this->consulta->nombreProyecto($proyectoId)
             ?? throw new RuntimeException('El proyecto no existe.');
 
@@ -52,6 +56,9 @@ final class ConsultarPagosGastoComunUseCase
             proyectoNombre: $nombre,
             periodo: $rango,
             filas: $this->consulta->pagosAprobados($proyectoId, $rango),
+            metricas: $this->consulta->metricas($proyectoId, $rango),
+            parcial: $parcial,
+            datosHasta: $datosHasta,
         );
     }
 }

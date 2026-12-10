@@ -52,6 +52,61 @@ trait EstilosPdfReporte
         return $html.'</tbody></table>';
     }
 
+    /**
+     * Fila de tarjetas de métricas, para cualquier reporte.
+     *
+     * @param  array<int, array{0: string, 1: string, 2?: string}>  $tarjetas  [título, valor, detalle]
+     */
+    private function tarjetasMetricas(array $tarjetas): string
+    {
+        if ($tarjetas === []) {
+            return '';
+        }
+
+        $ancho = floor(100 / count($tarjetas));
+        $celdas = '';
+
+        foreach ($tarjetas as $tarjeta) {
+            $celdas .= '<td class="tarjeta" style="width:'.$ancho.'%">'
+                .'<div class="tarjeta-titulo">'.e($tarjeta[0]).'</div>'
+                .'<div class="tarjeta-valor">'.e($tarjeta[1]).'</div>'
+                .(isset($tarjeta[2]) && $tarjeta[2] !== '' ? '<div class="tarjeta-detalle">'.e($tarjeta[2]).'</div>' : '')
+                .'</td>';
+        }
+
+        return '<table class="tarjetas"><tr>'.$celdas.'</tr></table>';
+    }
+
+    /**
+     * Barra comparativa de dos valores (A en verde, B en rojo), con
+     * cantidades y porcentajes, para cualquier reporte.
+     */
+    private function barraComparativa(
+        string $titulo,
+        int $valorA,
+        string $etiquetaA,
+        int $valorB,
+        string $etiquetaB,
+    ): string {
+        $total = $valorA + $valorB;
+        $porcentajeA = $total > 0 ? (int) round($valorA * 100 / $total) : 0;
+        $porcentajeB = $total > 0 ? 100 - $porcentajeA : 0;
+
+        $barra = $total === 0
+            ? '<td class="barra-vacia" style="width:100%">Sin datos</td>'
+            : ($porcentajeA > 0 ? '<td class="barra-a" style="width:'.$porcentajeA.'%">'.($porcentajeA >= 8 ? $porcentajeA.'%' : '').'</td>' : '')
+                .($porcentajeB > 0 ? '<td class="barra-b" style="width:'.$porcentajeB.'%">'.($porcentajeB >= 8 ? $porcentajeB.'%' : '').'</td>' : '');
+
+        return '<div class="comparativa">'
+            .'<div class="comparativa-titulo">'.e($titulo).'</div>'
+            .'<table class="barra"><tr>'.$barra.'</tr></table>'
+            .'<table class="leyenda"><tr>'
+            .'<td><span class="punto punto-a"></span>'.e($etiquetaA).': <b>'.$valorA.'</b> ('.$porcentajeA.'%)</td>'
+            .'<td class="leyenda-derecha"><span class="punto punto-b"></span>'.e($etiquetaB).': <b>'.$valorB.'</b> ('.$porcentajeB.'%)</td>'
+            .'</tr></table>'
+            .'</div>';
+    }
+
     private function css(): string
     {
         return <<<'CSS'
@@ -72,6 +127,26 @@ trait EstilosPdfReporte
             .resumen { width: 55%; }
             .resumen td { padding: 3px 6px; }
             .numero { text-align: right; font-weight: bold; }
+            .tarjetas { border-collapse: separate; border-spacing: 5px 0; margin: 0 -5px 8px; }
+            .tarjeta { background: #f1f5f9; border: 0.5px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
+            tr:nth-child(even) td.tarjeta { background: #f1f5f9; }
+            .tarjeta-titulo { font-size: 7.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; }
+            .tarjeta-valor { font-size: 14px; font-weight: bold; color: #0f172a; margin-top: 2px; }
+            .tarjeta-detalle { font-size: 7.5px; color: #64748b; margin-top: 1px; }
+            .comparativa { margin: 4px 0 10px; }
+            .comparativa-titulo { font-size: 9px; font-weight: bold; color: #0f172a; margin-bottom: 3px; }
+            .barra { table-layout: fixed; border-collapse: collapse; margin: 0; }
+            .barra td { height: 14px; padding: 0 4px; border: none; color: #ffffff; font-size: 7.5px; font-weight: bold; text-align: center; }
+            .barra .barra-a, tr:nth-child(even) .barra-a { background: #16a34a; }
+            .barra .barra-b, tr:nth-child(even) .barra-b { background: #dc2626; }
+            .barra .barra-vacia { background: #e2e8f0; color: #64748b; }
+            .leyenda { margin: 2px 0 0; }
+            .leyenda td { border: none; padding: 1px 0; font-size: 8px; color: #334155; background: none; }
+            .leyenda-derecha { text-align: right; }
+            .punto { display: inline-block; width: 7px; height: 7px; margin-right: 3px; }
+            .punto-a { background: #16a34a; }
+            .punto-b { background: #dc2626; }
+            .aviso-parcial { background: #fef3c7; border: 0.5px solid #f59e0b; color: #92400e; padding: 5px 8px; margin: 4px 0 8px; font-size: 8.5px; font-weight: bold; }
             CSS;
     }
 

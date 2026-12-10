@@ -16,6 +16,11 @@ final class PeriodoReporteInvalidoException extends InvalidArgumentException
         return new self("La fecha {$fecha} debe ser una fecha real con formato AAAA-MM-DD.");
     }
 
+    public static function porFuturo(string $periodo): self
+    {
+        return new self("El período {$periodo} aún no comienza.");
+    }
+
     public static function porTipo(string $tipo): self
     {
         return new self("El tipo de reporte {$tipo} no existe.");

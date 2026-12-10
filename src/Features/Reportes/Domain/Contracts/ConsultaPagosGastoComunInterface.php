@@ -3,6 +3,7 @@
 namespace Features\Reportes\Domain\Contracts;
 
 use Features\Reportes\Domain\Entities\FilaPagoGastoComun;
+use Features\Reportes\Domain\Entities\MetricasPagosGastoComun;
 use Features\Reportes\Domain\Entities\PeriodoPagos;
 
 interface ConsultaPagosGastoComunInterface
@@ -16,4 +17,10 @@ interface ConsultaPagosGastoComunInterface
      * @return FilaPagoGastoComun[]
      */
     public function pagosAprobados(string $proyectoId, PeriodoPagos $periodo): array;
+
+    /**
+     * Unidades que pagaron frente a las que no, y unidades multadas que
+     * pagaron su multa en el período frente a las que no.
+     */
+    public function metricas(string $proyectoId, PeriodoPagos $periodo): MetricasPagosGastoComun;
 }

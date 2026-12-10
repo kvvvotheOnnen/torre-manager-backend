@@ -10,7 +10,27 @@ final class ReportePagosGastoComun
         private readonly string $proyectoNombre,
         private readonly PeriodoPagos $periodo,
         private readonly array $filas,
+        private readonly ?MetricasPagosGastoComun $metricas = null,
+        private readonly bool $parcial = false,
+        private readonly ?string $datosHasta = null,
     ) {}
+
+    public function metricas(): MetricasPagosGastoComun
+    {
+        return $this->metricas ?? MetricasPagosGastoComun::vacias();
+    }
+
+    /** Vista previa de un período en curso: no es el reporte oficial. */
+    public function parcial(): bool
+    {
+        return $this->parcial;
+    }
+
+    /** Hora local (dd/mm/aaaa hh:mm) hasta la que llegan los datos de una vista previa. */
+    public function datosHasta(): ?string
+    {
+        return $this->datosHasta;
+    }
 
     public function proyectoNombre(): string
     {
