@@ -38,6 +38,12 @@ Se creó la rama `feature/koke/reportes/2026-12-10` a partir de la rama de Marti
 - `vendor/bin/pint --dirty`: aplicado.
 - Suite completa: 352 pruebas aprobadas; los 29 errores restantes son los permisos preexistentes de `storage/framework/testing` del entorno local.
 
+## Ajuste posterior: regeneración del mismo día
+
+- Se corrigió `ReporteDiarioRepository::guardar`: `updateOrCreate` no encontraba el registro cuando la fecha se almacenaba con hora y terminaba violando el unique. Ahora busca con `whereDate` y actualiza el modelo existente.
+- Se agregó un test que genera un reporte, crea una nueva multa y regenera con `forzar=true`; verifica que siga existiendo una sola fila y que el resumen tenga 2 multas.
+- Verificación: `ReportesDiariosTest` con 4 pruebas aprobadas y Pint OK.
+
 ## Pendientes
 
 - Crear el bucket privado y las credenciales `REPORTES_AWS_*` en producción.

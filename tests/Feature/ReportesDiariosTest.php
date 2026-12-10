@@ -105,6 +105,50 @@ class ReportesDiariosTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_regenera_el_reporte_con_datos_actualizados(): void
+    {
+        [$proyecto, $unidad, $admin, $residente] = $this->estructura();
+        $this->crearEventos($proyecto, $unidad, $admin, $residente);
+
+        $this->artisan('reportes:generar-diario', [
+            '--fecha' => self::FECHA,
+            '--proyecto' => $proyecto->getKey(),
+        ])->assertSuccessful();
+
+        MultaGastoComun::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'monto' => 50000,
+            'motivo' => 'Ruidos molestos reincidentes',
+            'estado' => 'pendiente',
+            'created_by' => $admin->getKey(),
+        ]);
+
+        Sanctum::actingAs($admin);
+
+        $this->postJson(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/generar',
+            [],
+            $this->cabecera($proyecto),
+        )->assertCreated();
+
+        $this->assertSame(
+            1,
+            ReporteDiario::query()->firstOrFail()->datos['resumen']['multas'],
+        );
+
+        $this->postJson(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/generar',
+            ['forzar' => true],
+            $this->cabecera($proyecto),
+        )->assertCreated();
+
+        $reporte = ReporteDiario::query()->firstOrFail();
+
+        $this->assertSame(1, ReporteDiario::query()->count());
+        $this->assertSame(2, $reporte->datos['resumen']['multas']);
+    }
+
     public function test_generar_dos_veces_no_duplica_el_reporte(): void
     {
         [$proyecto, $unidad, $admin, $residente] = $this->estructura();

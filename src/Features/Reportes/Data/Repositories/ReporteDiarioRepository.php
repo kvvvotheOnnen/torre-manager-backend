@@ -44,17 +44,27 @@ final class ReporteDiarioRepository implements ReporteDiarioRepositoryInterface
         ?string $error = null,
         array $datos = [],
     ): ReporteDiario {
-        $modelo = ReporteDiarioModel::query()->updateOrCreate(
-            ['proyecto_id' => $proyectoId, 'fecha' => $fecha],
-            [
-                'estado' => $estado->value,
-                'ruta' => $ruta,
-                'tamano' => $tamano,
-                'generado_at' => $estado === EstadoReporteDiario::Generado ? now() : null,
-                'error' => $error,
-                'datos' => $datos === [] ? null : $datos,
-            ],
-        );
+        $modelo = ReporteDiarioModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereDate('fecha', $fecha)
+            ->first();
+
+        if ($modelo === null) {
+            $modelo = new ReporteDiarioModel([
+                'proyecto_id' => $proyectoId,
+                'fecha' => $fecha,
+            ]);
+        }
+
+        $modelo->fill([
+            'estado' => $estado->value,
+            'ruta' => $ruta,
+            'tamano' => $tamano,
+            'generado_at' => $estado === EstadoReporteDiario::Generado ? now() : null,
+            'error' => $error,
+            'datos' => $datos === [] ? null : $datos,
+        ]);
+        $modelo->save();
 
         return $this->aEntidad($modelo);
     }
