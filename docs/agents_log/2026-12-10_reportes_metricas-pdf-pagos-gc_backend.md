@@ -36,6 +36,12 @@ Se pidió ver un reporte mensual completo, con métricas estandarizadas, y dejar
 - Suite completa: 465 tests OK. Pint OK.
 - PDF de prueba de octubre 2026 (Vanguardia Center) generado en local y revisado: 231 pagos falsos, 231 de 304 unidades pagaron, 24 multadas (15 pagaron la multa), 5 páginas.
 
+## PDF de prueba en el S3 de staging
+- Subido por SSH a través del contenedor `app-staging`, con `Storage::disk('reportes')->put()`, en `reportes/1/gastos-comunes/mensual/2026-10.pdf`. En staging el proyecto 1 es Vanguardia Center.
+- No existía antes. Después de subirlo, el tamaño y el hash coinciden con el PDF generado en local.
+- Se borraron los archivos temporales en el servidor y en el contenedor. No se mostraron ni se modificaron secretos ni configuración.
+- Staging lo lista (`ListarReportesPagosGastoComunUseCase`) y lo descarga bien (`DescargarReportePagosGastoComunUseCase`).
+- No hizo falta cambiar código para la subida.
+
 ## Pendientes
-- Subir el PDF de prueba al S3 de staging (`reportes/1/gastos-comunes/mensual/2026-10.pdf`).
-- Merge a dev cuando el usuario lo pida.
+- Merge a dev cuando el usuario lo pida. Recién entonces "Descargar reporte" de octubre usará este archivo; mientras tanto, se descarga desde "Reportes guardados".
