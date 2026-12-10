@@ -79,6 +79,7 @@ return [
         'reportes' => [
             'reportes.ver_diario',
             'reportes.generar',
+            'reportes.gastos_comunes',
         ],
         'control_acceso' => [
             'control_acceso.bitacora',

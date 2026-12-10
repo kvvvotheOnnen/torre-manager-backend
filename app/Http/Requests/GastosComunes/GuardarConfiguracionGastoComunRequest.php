@@ -20,6 +20,7 @@ final class GuardarConfiguracionGastoComunRequest extends FormRequest
     {
         return [
             'dia_generacion' => ['required', 'integer', 'between:1,28'],
+            'dia_corte' => ['sometimes', 'integer', 'between:1,28'],
             'tasa_fondo_reserva' => ['required', 'numeric', 'between:0,1'],
             'tasa_interes_mora' => ['required', 'numeric', 'between:0,1'],
             'tarifa_m3_agua_caliente' => ['required', 'numeric', 'min:0'],

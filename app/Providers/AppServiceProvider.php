@@ -78,9 +78,13 @@ use Features\Paqueteria\Domain\Repositories\PaqueteriaRepositoryInterface;
 use Features\Reportes\Data\Repositories\AlmacenReportesDisco;
 use Features\Reportes\Data\Repositories\ReporteDiarioRepository;
 use Features\Reportes\Data\Services\AgregadorReporteDiario;
+use Features\Reportes\Data\Services\ConsultaPagosGastoComun;
+use Features\Reportes\Data\Services\ReportePagosGastoComunPdfDompdf;
 use Features\Reportes\Data\Services\ReportePdfDompdf;
 use Features\Reportes\Domain\Contracts\AgregadorReporteDiarioInterface;
 use Features\Reportes\Domain\Contracts\AlmacenReportesInterface;
+use Features\Reportes\Domain\Contracts\ConsultaPagosGastoComunInterface;
+use Features\Reportes\Domain\Contracts\GeneradorPdfPagosGastoComunInterface;
 use Features\Reportes\Domain\Contracts\GeneradorPdfReporteInterface;
 use Features\Reportes\Domain\Repositories\ReporteDiarioRepositoryInterface;
 use Features\Reservas\Data\Listeners\NotificarReservaAprobada;
@@ -181,6 +185,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ReporteDiarioRepositoryInterface::class, ReporteDiarioRepository::class);
         $this->app->bind(AgregadorReporteDiarioInterface::class, AgregadorReporteDiario::class);
         $this->app->bind(GeneradorPdfReporteInterface::class, ReportePdfDompdf::class);
+        $this->app->bind(ConsultaPagosGastoComunInterface::class, ConsultaPagosGastoComun::class);
+        $this->app->bind(GeneradorPdfPagosGastoComunInterface::class, ReportePagosGastoComunPdfDompdf::class);
         $this->app->bind(AlmacenReportesInterface::class, fn (): AlmacenReportesInterface => new AlmacenReportesDisco(
             (string) config('reportes.disco', 'reportes'),
         ));
