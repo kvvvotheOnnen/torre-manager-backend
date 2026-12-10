@@ -29,6 +29,16 @@ interface MembresiaProyectoRepositoryInterface
     public function tieneUnidadActualEnProyecto(string $usuarioId, string $proyectoId): bool;
 
     /**
+     * Revoca el acceso de ocupación al proyecto si el usuario ya no tiene
+     * vínculos vigentes con unidades de ese proyecto: su membresía
+     * residente/propietario pasa a inactiva y, si su proyecto legado era
+     * este, se limpia. Las membresías de staff no se tocan.
+     *
+     * Devuelve true si revocó algo.
+     */
+    public function desactivarSiSinVinculos(string $proyectoId, string $usuarioId): bool;
+
+    /**
      * Indica si el usuario tiene alguna membresía activa con uno de los roles.
      *
      * @param  Rol[]  $roles

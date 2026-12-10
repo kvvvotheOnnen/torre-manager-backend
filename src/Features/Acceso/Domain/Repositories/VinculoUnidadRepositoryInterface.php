@@ -95,6 +95,9 @@ interface VinculoUnidadRepositoryInterface
 
     public function tieneVinculoActivoEnUnidad(string $unidadPrincipalId): bool;
 
+    /** Indica si el usuario arrienda hoy alguna unidad distinta de la indicada. */
+    public function tieneArriendoActivoFueraDe(string $usuarioId, string $unidadPrincipalId): bool;
+
     /**
      * Bloquea la fila de la unidad dentro de la transacción actual.
      */

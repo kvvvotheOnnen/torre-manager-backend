@@ -6,6 +6,7 @@ use Features\Acceso\Domain\Entities\VinculoUnidad;
 use Features\Acceso\Domain\Events\VinculoCerrado;
 use Features\Acceso\Domain\Exceptions\UnidadNoDisponibleException;
 use Features\Acceso\Domain\Repositories\HistorialCambioUnidadRepositoryInterface;
+use Features\Acceso\Domain\Repositories\MembresiaProyectoRepositoryInterface;
 use Features\Acceso\Domain\Repositories\VinculoUnidadRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,7 @@ final class LiberarUnidadUseCase
     public function __construct(
         private readonly VinculoUnidadRepositoryInterface $vinculos,
         private readonly HistorialCambioUnidadRepositoryInterface $historial,
+        private readonly MembresiaProyectoRepositoryInterface $membresias,
     ) {}
 
     public function execute(
@@ -37,6 +39,11 @@ final class LiberarUnidadUseCase
             );
 
             $this->vinculos->resincronizarOcupanteLegacy($unidadPrincipalId);
+
+            // Quien ya no ocupa ni posee nada en el proyecto deja de acceder a él.
+            foreach ($cerrados as $vinculo) {
+                $this->membresias->desactivarSiSinVinculos($proyectoId, $vinculo->usuarioId());
+            }
 
             if ($cerrados !== []) {
                 $this->historial->registrar(

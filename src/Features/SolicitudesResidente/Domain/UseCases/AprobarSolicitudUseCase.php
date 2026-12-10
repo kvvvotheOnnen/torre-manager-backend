@@ -3,6 +3,7 @@
 namespace Features\SolicitudesResidente\Domain\UseCases;
 
 use Features\Acceso\Domain\Entities\TipoVinculo;
+use Features\Acceso\Domain\Exceptions\ResidenteYaVinculadoException;
 use Features\Acceso\Domain\Exceptions\SeparacionRolesException;
 use Features\Acceso\Domain\UseCases\AsignarVinculoUnidadUseCase;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
@@ -66,7 +67,7 @@ final class AprobarSolicitudUseCase
                     null,
                     notificar: false,
                 );
-            } catch (SeparacionRolesException $exception) {
+            } catch (SeparacionRolesException|ResidenteYaVinculadoException $exception) {
                 throw SolicitudInvalidaException::porque($exception->getMessage());
             }
 
