@@ -74,6 +74,7 @@ final class GastosComunesAdminController extends Controller
             (string) $request->user()->getAuthIdentifier(),
             [
                 'dia_generacion' => (int) $datos['dia_generacion'],
+                'dia_corte' => isset($datos['dia_corte']) ? (int) $datos['dia_corte'] : null,
                 'tasa_fondo_reserva' => (float) $datos['tasa_fondo_reserva'],
                 'tasa_interes_mora' => (float) $datos['tasa_interes_mora'],
                 'tarifa_m3_agua_caliente' => (float) $datos['tarifa_m3_agua_caliente'],
@@ -363,6 +364,7 @@ final class GastosComunesAdminController extends Controller
         return [
             'proyecto_id' => $configuracion->proyectoId(),
             'dia_generacion' => $configuracion->diaGeneracion(),
+            'dia_corte' => $configuracion->diaCorte(),
             'tasa_fondo_reserva' => $configuracion->tasaFondoReserva(),
             'tasa_interes_mora' => $configuracion->tasaInteresMora(),
             'tarifa_m3_agua_caliente' => $configuracion->tarifaM3AguaCaliente(),

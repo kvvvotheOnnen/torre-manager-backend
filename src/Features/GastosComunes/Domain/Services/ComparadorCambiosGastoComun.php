@@ -28,6 +28,15 @@ final class ComparadorCambiosGastoComun
 
         $this->agregar(
             $cambios,
+            'dia_corte',
+            'Día de corte del período',
+            $configurada ? $antes->diaCorte() : null,
+            $despues->diaCorte(),
+            'entero',
+        );
+
+        $this->agregar(
+            $cambios,
             'tasa_fondo_reserva',
             'Fondo de reserva',
             $configurada ? $antes->tasaFondoReserva() * 100 : null,
@@ -109,6 +118,7 @@ final class ComparadorCambiosGastoComun
         return [
             'configurada' => $configuracion->configurada(),
             'dia_generacion' => $configuracion->diaGeneracion(),
+            'dia_corte' => $configuracion->diaCorte(),
             'tasa_fondo_reserva' => $configuracion->tasaFondoReserva(),
             'tasa_interes_mora' => $configuracion->tasaInteresMora(),
             'tarifa_m3_agua_caliente' => $configuracion->tarifaM3AguaCaliente(),

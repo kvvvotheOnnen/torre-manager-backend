@@ -16,6 +16,7 @@ final class ConfiguracionGastoComun
         private readonly array $tarifas,
         private readonly ResumenAlicuotas $resumenAlicuotas,
         private readonly bool $configurada,
+        private readonly int $diaCorte = 27,
     ) {}
 
     public function proyectoId(): string
@@ -26,6 +27,12 @@ final class ConfiguracionGastoComun
     public function diaGeneracion(): int
     {
         return $this->diaGeneracion;
+    }
+
+    /** Día del mes en que cierra el período de gasto común. */
+    public function diaCorte(): int
+    {
+        return $this->diaCorte;
     }
 
     public function tasaFondoReserva(): float

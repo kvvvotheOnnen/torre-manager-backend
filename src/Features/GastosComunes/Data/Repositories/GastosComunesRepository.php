@@ -90,6 +90,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
             tarifas: $tarifas,
             resumenAlicuotas: new ResumenAlicuotas($total, abs($total - 1.0) <= 0.000001),
             configurada: $configuracion !== null,
+            diaCorte: (int) ($configuracion?->dia_corte ?? 27),
         );
     }
 
@@ -106,6 +107,7 @@ final class GastosComunesRepository implements GastosComunesRepositoryInterface
 
             $configuracion->fill([
                 'dia_generacion' => (int) $datos['dia_generacion'],
+                'dia_corte' => (int) ($datos['dia_corte'] ?? $configuracion->dia_corte ?? 27),
                 'tasa_fondo_reserva' => $datos['tasa_fondo_reserva'],
                 'tasa_interes_mora' => $datos['tasa_interes_mora'],
                 'tarifa_m3_agua_caliente' => $datos['tarifa_m3_agua_caliente'],

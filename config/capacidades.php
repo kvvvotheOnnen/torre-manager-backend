@@ -35,6 +35,7 @@ return [
             'gastos.gestionar_multas',
             'reportes.ver_diario',
             'reportes.generar',
+            'reportes.gastos_comunes',
             'residentes.gestionar',
             'residentes.cambiar_unidad',
             'residentes.liberar_unidad',

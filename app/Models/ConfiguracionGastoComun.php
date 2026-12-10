@@ -13,6 +13,7 @@ final class ConfiguracionGastoComun extends Model
     protected $fillable = [
         'proyecto_id',
         'dia_generacion',
+        'dia_corte',
         'tasa_fondo_reserva',
         'tasa_interes_mora',
         'tarifa_m3_agua_caliente',
@@ -24,6 +25,7 @@ final class ConfiguracionGastoComun extends Model
     {
         return [
             'dia_generacion' => 'integer',
+            'dia_corte' => 'integer',
             'tasa_fondo_reserva' => 'decimal:4',
             'tasa_interes_mora' => 'decimal:4',
             'tarifa_m3_agua_caliente' => 'decimal:2',
