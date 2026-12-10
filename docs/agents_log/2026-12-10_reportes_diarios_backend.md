@@ -62,3 +62,22 @@ Se creó la rama `feature/koke/reportes/2026-12-10` a partir de la rama de Marti
 - Definir política de retención/lifecycle de S3.
 - Validar el PDF con datos reales y revisar el diseño final con el equipo.
 - Configurar `REPORTES_DRIVER=s3` y `REPORTES_DISCO=reportes` en los `.env` de servidores.
+
+## Ajuste posterior: recuperación de reportes históricos desde el respaldo
+
+- Se separó la generación normal de la recuperación histórica:
+  - **Hoy**: se genera o regenera con `origen=manual`.
+  - **Fecha pasada**: solo se recupera el PDF original desde el almacenamiento; no se reconstruye ni se sobrescribe.
+  - **Fecha futura**: responde `422`.
+  - **Fecha pasada sin PDF original**: responde `404` y no crea registro.
+- Se agregó la columna `origen` a `reportes_diarios` (`manual`, `automatico`, `recuperado_s3`).
+- Se agregó `RecuperarReporteDiarioHistoricoUseCase`, que reutiliza la ruta determinista `{prefijo}/{proyecto}/{fecha}.pdf`, valida el archivo y crea la metadata si falta.
+- El endpoint `POST /api/admin/reportes-diarios/{fecha}/generar` ignora `forzar` en fechas pasadas.
+- El scheduler sigue generando el día anterior a las 00:10 con `origen=automatico`.
+- Se agregó el comando `reportes:reconciliar-s3` para reconstruir metadata desde PDFs existentes; admite `--proyecto` y `--fecha`.
+- Tests agregados: recuperación histórica sin reconstruir, rechazo sin PDF original, `forzar` sin efecto en pasado, fechas futuras y reconciliación S3→BD.
+- Verificación: `ReportesDiariosTest` con 8 pruebas y 68 aserciones; Pint aplicado a los archivos del feature.
+
+### Pendiente operativo
+
+- Ejecutar `php artisan reportes:reconciliar-s3` una vez configurado el bucket de producción para reconstruir metadata de PDFs previos.

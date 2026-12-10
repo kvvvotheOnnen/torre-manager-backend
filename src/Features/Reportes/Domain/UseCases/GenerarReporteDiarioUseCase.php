@@ -23,6 +23,7 @@ final class GenerarReporteDiarioUseCase
         string $proyectoId,
         string $fecha,
         bool $forzar = false,
+        string $origen = 'manual',
     ): ReporteDiario {
         $existente = $this->reportes->buscar($proyectoId, $fecha);
 
@@ -46,6 +47,7 @@ final class GenerarReporteDiarioUseCase
                 ruta: $ruta,
                 tamano: strlen($bytes),
                 datos: $contenido->aArray(),
+                origen: $origen,
             );
         } catch (Throwable $exception) {
             $this->reportes->guardar(
@@ -53,6 +55,7 @@ final class GenerarReporteDiarioUseCase
                 fecha: $fecha,
                 estado: EstadoReporteDiario::Fallido,
                 error: mb_substr($exception->getMessage(), 0, 1000),
+                origen: $origen,
             );
 
             throw $exception;

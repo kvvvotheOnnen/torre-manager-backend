@@ -59,6 +59,7 @@ class ReportesDiariosTest extends TestCase
         $reporte = ReporteDiario::query()->firstOrFail();
 
         $this->assertSame('generado', $reporte->estado);
+        $this->assertSame('automatico', $reporte->origen);
         $this->assertSame(self::FECHA, $reporte->fecha->format('Y-m-d'));
         $this->assertSame(1, $reporte->datos['resumen']['multas']);
         $this->assertSame(1, $reporte->datos['resumen']['pagos_gastos_comunes']);
@@ -174,6 +175,94 @@ class ReportesDiariosTest extends TestCase
 
         $this->assertSame(1, ReporteDiario::query()->count());
         $this->assertSame(2, $reporte->datos['resumen']['multas']);
+    }
+
+    public function test_recupera_reporte_historico_desde_s3_sin_reconstruir(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-11 12:00:00', 'America/Santiago'));
+
+        [$proyecto, , $admin] = $this->estructura();
+        $ruta = 'reportes/'.$proyecto->getKey().'/'.self::FECHA.'.pdf';
+        $contenido = '%PDF-1.4 reporte original';
+        Storage::disk('reportes')->put($ruta, $contenido);
+
+        Sanctum::actingAs($admin);
+
+        $this->postJson(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/generar',
+            ['forzar' => true],
+            $this->cabecera($proyecto),
+        )->assertOk();
+
+        $reporte = ReporteDiario::query()->firstOrFail();
+
+        $this->assertSame('generado', $reporte->estado);
+        $this->assertSame('recuperado_s3', $reporte->origen);
+        $this->assertSame($ruta, $reporte->ruta);
+        $this->assertSame(strlen($contenido), $reporte->tamano);
+
+        $this->postJson(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/generar',
+            ['forzar' => true],
+            $this->cabecera($proyecto),
+        )->assertOk();
+
+        $this->assertSame(1, ReporteDiario::query()->count());
+        $this->assertSame(
+            $contenido,
+            Storage::disk('reportes')->get($ruta),
+        );
+    }
+
+    public function test_no_recupera_fecha_pasada_si_no_existe_pdf_original(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-11 12:00:00', 'America/Santiago'));
+
+        [$proyecto, , $admin] = $this->estructura();
+        Sanctum::actingAs($admin);
+
+        $this->postJson(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/generar',
+            [],
+            $this->cabecera($proyecto),
+        )->assertNotFound();
+
+        $this->assertSame(0, ReporteDiario::query()->count());
+    }
+
+    public function test_no_permite_generar_reportes_para_fechas_futuras(): void
+    {
+        [$proyecto, , $admin] = $this->estructura();
+        Sanctum::actingAs($admin);
+
+        $this->postJson(
+            '/api/admin/reportes-diarios/2026-12-11/generar',
+            [],
+            $this->cabecera($proyecto),
+        )->assertStatus(422);
+
+        $this->assertSame(0, ReporteDiario::query()->count());
+    }
+
+    public function test_reconcilia_metadata_desde_los_pdfs_existentes(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-11 12:00:00', 'America/Santiago'));
+
+        [$proyecto] = $this->estructura();
+        $ruta = 'reportes/'.$proyecto->getKey().'/'.self::FECHA.'.pdf';
+        Storage::disk('reportes')->put($ruta, '%PDF-1.4 respaldo');
+
+        $this->artisan('reportes:reconciliar-s3', [
+            '--proyecto' => $proyecto->getKey(),
+            '--fecha' => self::FECHA,
+        ])->assertSuccessful();
+
+        $reporte = ReporteDiario::query()->firstOrFail();
+
+        $this->assertSame(self::FECHA, $reporte->fecha->format('Y-m-d'));
+        $this->assertSame('generado', $reporte->estado);
+        $this->assertSame('recuperado_s3', $reporte->origen);
+        $this->assertSame($ruta, $reporte->ruta);
     }
 
     public function test_generar_dos_veces_no_duplica_el_reporte(): void

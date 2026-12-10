@@ -43,6 +43,7 @@ final class ReporteDiarioRepository implements ReporteDiarioRepositoryInterface
         ?int $tamano = null,
         ?string $error = null,
         array $datos = [],
+        string $origen = 'manual',
     ): ReporteDiario {
         $modelo = ReporteDiarioModel::query()
             ->where('proyecto_id', $proyectoId)
@@ -58,6 +59,7 @@ final class ReporteDiarioRepository implements ReporteDiarioRepositoryInterface
 
         $modelo->fill([
             'estado' => $estado->value,
+            'origen' => $origen,
             'ruta' => $ruta,
             'tamano' => $tamano,
             'generado_at' => $estado === EstadoReporteDiario::Generado ? now() : null,
@@ -76,6 +78,7 @@ final class ReporteDiarioRepository implements ReporteDiarioRepositoryInterface
             proyectoId: (string) $modelo->proyecto_id,
             fecha: $modelo->fecha->format('Y-m-d'),
             estado: EstadoReporteDiario::tryFrom((string) $modelo->estado) ?? EstadoReporteDiario::Pendiente,
+            origen: $modelo->origen,
             ruta: $modelo->ruta,
             tamano: $modelo->tamano,
             generadoEn: $modelo->generado_at?->format(DateTimeInterface::ATOM),

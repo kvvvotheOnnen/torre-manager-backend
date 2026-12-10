@@ -9,6 +9,7 @@ final class ReporteDiario
         private readonly string $proyectoId,
         private readonly string $fecha,
         private readonly EstadoReporteDiario $estado,
+        private readonly ?string $origen,
         private readonly ?string $ruta,
         private readonly ?int $tamano,
         private readonly ?string $generadoEn,
@@ -33,6 +34,11 @@ final class ReporteDiario
     public function estado(): EstadoReporteDiario
     {
         return $this->estado;
+    }
+
+    public function origen(): ?string
+    {
+        return $this->origen;
     }
 
     public function ruta(): ?string

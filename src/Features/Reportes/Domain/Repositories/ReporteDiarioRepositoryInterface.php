@@ -23,5 +23,6 @@ interface ReporteDiarioRepositoryInterface
         ?int $tamano = null,
         ?string $error = null,
         array $datos = [],
+        string $origen = 'manual',
     ): ReporteDiario;
 }

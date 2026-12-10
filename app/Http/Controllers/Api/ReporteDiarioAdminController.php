@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Features\Reportes\Domain\Entities\ReporteDiario;
 use Features\Reportes\Domain\Exceptions\ReporteDiarioNoEncontradoException;
 use Features\Reportes\Domain\UseCases\DescargarReporteDiarioUseCase;
 use Features\Reportes\Domain\UseCases\GenerarReporteDiarioUseCase;
 use Features\Reportes\Domain\UseCases\ListarReportesDiariosUseCase;
 use Features\Reportes\Domain\UseCases\ObtenerReporteDiarioUseCase;
+use Features\Reportes\Domain\UseCases\RecuperarReporteDiarioHistoricoUseCase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,6 +22,7 @@ final class ReporteDiarioAdminController extends Controller
         private readonly ObtenerReporteDiarioUseCase $obtener,
         private readonly GenerarReporteDiarioUseCase $generar,
         private readonly DescargarReporteDiarioUseCase $descargar,
+        private readonly RecuperarReporteDiarioHistoricoUseCase $recuperarHistorico,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -86,11 +89,28 @@ final class ReporteDiarioAdminController extends Controller
             return response()->json(['message' => 'Proyecto no encontrado.'], 404);
         }
 
+        $hoy = CarbonImmutable::now((string) config('reportes.zona', 'America/Santiago'))->toDateString();
+
+        if ($fecha > $hoy) {
+            return response()->json(['message' => 'No se puede generar un reporte para una fecha futura.'], 422);
+        }
+
+        if ($fecha < $hoy) {
+            try {
+                $reporte = $this->recuperarHistorico->execute($proyectoId, $fecha);
+            } catch (ReporteDiarioNoEncontradoException $exception) {
+                return response()->json(['message' => $exception->getMessage()], 404);
+            }
+
+            return response()->json(['reporte' => $this->serializar($reporte)], 200);
+        }
+
         try {
             $reporte = $this->generar->execute(
                 $proyectoId,
                 $fecha,
                 $request->boolean('forzar'),
+                'manual',
             );
         } catch (\Throwable $exception) {
             report($exception);

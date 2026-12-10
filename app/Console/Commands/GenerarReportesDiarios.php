@@ -51,6 +51,7 @@ final class GenerarReportesDiarios extends Command
                     (string) $proyecto->getKey(),
                     $fecha,
                     (bool) $this->option('force'),
+                    'automatico',
                 );
 
                 $this->info("Proyecto {$proyecto->getKey()} · {$fecha}: {$reporte->estado()->value}");

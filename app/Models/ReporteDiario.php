@@ -13,6 +13,7 @@ final class ReporteDiario extends Model
         'proyecto_id',
         'fecha',
         'estado',
+        'origen',
         'ruta',
         'tamano',
         'generado_at',
