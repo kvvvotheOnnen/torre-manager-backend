@@ -93,6 +93,8 @@ interface VinculoUnidadRepositoryInterface
 
     public function tieneOcupacionActiva(string $unidadPrincipalId): bool;
 
+    public function tieneVinculoActivoEnUnidad(string $unidadPrincipalId): bool;
+
     /**
      * Bloquea la fila de la unidad dentro de la transacción actual.
      */

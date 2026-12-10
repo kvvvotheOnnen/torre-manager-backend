@@ -39,6 +39,7 @@ return [
             'residentes.cambiar_unidad',
             'residentes.liberar_unidad',
             'residentes.ver_historial_unidad',
+            'residentes.anexar',
             'conserjes.ver',
             'conserjes.gestionar',
             'empleados.ver',

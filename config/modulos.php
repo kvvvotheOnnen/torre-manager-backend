@@ -46,6 +46,7 @@ return [
             'residentes.cambiar_unidad',
             'residentes.liberar_unidad',
             'residentes.ver_historial_unidad',
+            'residentes.anexar',
         ],
         'registro_conserjes' => [
             'conserjes.ver',

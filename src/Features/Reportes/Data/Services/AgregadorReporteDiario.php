@@ -273,8 +273,20 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
         return match ($tipo) {
             'mover' => $this->detalleMover($datos),
             'liberar' => $this->detalleLiberar($datos),
+            'anexar' => $this->detalleAnexar($datos),
             default => 'Sin detalle disponible.',
         };
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function detalleAnexar(array $datos): string
+    {
+        $residente = $this->mapa($datos['residente'] ?? null);
+        $unidad = $this->mapa($datos['unidad'] ?? null);
+
+        return 'Residente: '.$this->texto($residente['nombre'] ?? 'Residente')
+            .' · Unidad: '.$this->etiquetaUnidad($unidad)
+            .' · Vínculo: '.$this->tipoSolicitudLegible($this->texto($residente['tipo_vinculo'] ?? ''));
     }
 
     /** @param array<string, mixed> $datos */
@@ -332,6 +344,7 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
         return match ($tipo) {
             'mover' => 'Cambio de unidad',
             'liberar' => 'Liberación de unidad',
+            'anexar' => 'Anexo de residente',
             default => ucfirst($tipo),
         };
     }

@@ -324,6 +324,14 @@ final class VinculoUnidadRepository implements VinculoUnidadRepositoryInterface
             ->exists();
     }
 
+    public function tieneVinculoActivoEnUnidad(string $unidadPrincipalId): bool
+    {
+        return UnidadUsuario::query()
+            ->where('unidad_principal_id', $unidadPrincipalId)
+            ->where('es_actual', true)
+            ->exists();
+    }
+
     public function bloquearUnidad(string $unidadPrincipalId, string $proyectoId): bool
     {
         return UnidadPrincipal::query()
