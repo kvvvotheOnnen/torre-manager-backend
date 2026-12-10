@@ -5,6 +5,7 @@ namespace Features\Acceso\Domain\UseCases;
 use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Acceso\Domain\Entities\VinculoUnidad;
 use Features\Acceso\Domain\Events\VinculoAsignado;
+use Features\Acceso\Domain\Exceptions\ResidenteYaVinculadoException;
 use Features\Acceso\Domain\Exceptions\SeparacionRolesException;
 use Features\Acceso\Domain\Exceptions\UnidadNoDisponibleException;
 use Features\Acceso\Domain\Repositories\MembresiaProyectoRepositoryInterface;
@@ -46,6 +47,15 @@ final class AsignarVinculoUnidadUseCase
             $fechaInicio,
             $fechaFin,
         ) {
+            // Un arrendatario solo arrienda una unidad a la vez, en cualquier proyecto.
+            if (
+                $fechaFin === null
+                && $tipo === TipoVinculo::Arrendatario
+                && $this->vinculos->tieneArriendoActivoFueraDe($usuarioId, $unidadPrincipalId)
+            ) {
+                throw ResidenteYaVinculadoException::porqueYaArrienda();
+            }
+
             if ($fechaFin === null && in_array($tipo, [TipoVinculo::Propietario, TipoVinculo::Arrendatario], true)) {
                 $this->vinculos->cerrarActivosDeTipo($unidadPrincipalId, $tipo, $fechaInicio);
             }

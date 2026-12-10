@@ -4,9 +4,7 @@ namespace Features\Paqueteria\Data\Repositories;
 
 use App\Models\Paquete;
 use App\Models\UnidadUsuario;
-use App\Models\User;
 use Features\Archivos\Domain\Contracts\AlmacenArchivos;
-use Features\Auth\Domain\Entities\Rol;
 use Features\Paqueteria\Data\Models\PaqueteDto;
 use Features\Paqueteria\Domain\Entities\Paquete as PaqueteEntity;
 use Features\Paqueteria\Domain\Exceptions\PaqueteNoEncontradoException;
@@ -45,54 +43,40 @@ final class PaqueteriaRepository implements PaqueteriaRepositoryInterface
         return $paquete !== null ? PaqueteDto::fromModel($paquete)->toEntity() : null;
     }
 
-    public function listar(string $usuarioId, string $rol, ?string $proyectoId = null): array
+    public function listarDelProyecto(string $proyectoId): array
     {
-        if (in_array($rol, [Rol::Residente->value, Rol::Propietario->value], true)) {
-            $unidades = UnidadUsuario::query()
-                ->where('usuario_id', $usuarioId)
-                ->pluck('unidad_principal_id')
-                ->all();
+        return Paquete::query()
+            ->with(['unidadPrincipal', 'residente', 'registradoPor'])
+            ->where('proyecto_id', $proyectoId)
+            ->orderByDesc('fecha_recepcion')
+            ->get()
+            ->map(fn (Paquete $p) => PaqueteDto::fromModel($p)->toEntity())
+            ->all();
+    }
 
-            $query = Paquete::query()
-                ->where(function ($query) use ($usuarioId, $unidades): void {
-                    $query->where('residente_id', $usuarioId);
-                    if ($unidades !== []) {
-                        $query->orWhereIn('unidad_principal_id', $unidades);
-                    }
-                });
+    public function listarDelResidente(string $usuarioId, string $proyectoId): array
+    {
+        // Solo vínculos vigentes: quien dejó una unidad no ve los paquetes
+        // que llegan para sus nuevos ocupantes.
+        $unidades = UnidadUsuario::query()
+            ->where('usuario_id', $usuarioId)
+            ->where('es_actual', true)
+            ->pluck('unidad_principal_id')
+            ->all();
 
-            if ($proyectoId !== null && $proyectoId !== '') {
-                $query->where('proyecto_id', $proyectoId);
-            }
-
-            $paquetes = $query
-                ->with(['unidadPrincipal', 'registradoPor'])
-                ->orderByDesc('fecha_recepcion')
-                ->get();
-        } else {
-            $query = Paquete::query()
-                ->with(['unidadPrincipal', 'residente', 'registradoPor'])
-                ->orderByDesc('fecha_recepcion');
-
-            if ($proyectoId !== null && $proyectoId !== '') {
-                $query->where('proyecto_id', $proyectoId);
-            }
-
-            if ($rol !== Rol::Superadmin->value) {
-                $user = User::query()->find($usuarioId);
-                $proyectoIds = $user?->proyectos()->pluck('proyectos.id')->toArray() ?? [];
-                if ($user?->proyecto_id !== null) {
-                    $proyectoIds[] = $user->proyecto_id;
+        return Paquete::query()
+            ->with(['unidadPrincipal', 'registradoPor'])
+            ->where('proyecto_id', $proyectoId)
+            ->where(function ($query) use ($usuarioId, $unidades): void {
+                $query->where('residente_id', $usuarioId);
+                if ($unidades !== []) {
+                    $query->orWhereIn('unidad_principal_id', $unidades);
                 }
-                $proyectoIds = array_values(array_unique($proyectoIds));
-                // Un ámbito vacío debe devolver cero paquetes, nunca todos.
-                $query->whereIn('proyecto_id', $proyectoIds);
-            }
-
-            $paquetes = $query->get();
-        }
-
-        return $paquetes->map(fn (Paquete $p) => PaqueteDto::fromModel($p)->toEntity())->all();
+            })
+            ->orderByDesc('fecha_recepcion')
+            ->get()
+            ->map(fn (Paquete $p) => PaqueteDto::fromModel($p)->toEntity())
+            ->all();
     }
 
     public function contarPendientes(string $proyectoId): int
