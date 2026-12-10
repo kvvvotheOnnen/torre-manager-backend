@@ -24,6 +24,7 @@ enum ModuloGeneral: string
     case ServiciosRecomendados = 'servicios_recomendados';
     case Marketplace = 'marketplace';
     case Votaciones = 'votaciones';
+    case Reportes = 'reportes';
 
     public function nombre(): string
     {
@@ -41,6 +42,7 @@ enum ModuloGeneral: string
             self::ServiciosRecomendados => 'Servicios recomendados',
             self::Marketplace => 'Marketplace',
             self::Votaciones => 'Votaciones',
+            self::Reportes => 'Reportes',
         };
     }
 
@@ -60,6 +62,7 @@ enum ModuloGeneral: string
             self::ServiciosRecomendados => 'Directorio de trabajadores y servicios recomendados para el edificio.',
             self::Marketplace => 'Compra y vende artículos entre vecinos del condominio.',
             self::Votaciones => 'Crea y participa en votaciones sobre decisiones del condominio.',
+            self::Reportes => 'Reportes diarios de operaciones y métricas del condominio.',
         };
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+$reportesDriver = env('REPORTES_DRIVER', 'local');
+
 return [
 
     /*
@@ -59,6 +61,24 @@ return [
             // Con Object Ownership "Bucket owner enforced" S3 rechaza ACLs
             // distintas de bucket-owner-full-control. CloudFront + OAC no
             // necesita ACLs públicas.
+            'options' => ['ACL' => 'bucket-owner-full-control'],
+            'throw' => true,
+            'report' => false,
+        ],
+
+        'reportes' => [
+            'driver' => $reportesDriver,
+            // En S3 el `root` es un prefijo de las keys. En local se mantiene
+            // storage/app/reportes para no mover los PDFs existentes.
+            'root' => $reportesDriver === 's3' ? '' : storage_path('app/reportes'),
+            'key' => env('REPORTES_AWS_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
+            'secret' => env('REPORTES_AWS_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
+            'region' => env('REPORTES_AWS_DEFAULT_REGION', env('AWS_DEFAULT_REGION', 'us-east-1')),
+            'bucket' => env('REPORTES_AWS_BUCKET', env('AWS_BUCKET')),
+            'url' => env('REPORTES_AWS_URL', env('AWS_URL')),
+            'endpoint' => env('REPORTES_AWS_ENDPOINT', env('AWS_ENDPOINT')),
+            'use_path_style_endpoint' => env('REPORTES_AWS_USE_PATH_STYLE_ENDPOINT', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
+            'visibility' => 'private',
             'options' => ['ACL' => 'bucket-owner-full-control'],
             'throw' => true,
             'report' => false,

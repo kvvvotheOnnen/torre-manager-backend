@@ -75,6 +75,10 @@ return [
             'gastos.pagar',
             'gastos.gestionar_multas',
         ],
+        'reportes' => [
+            'reportes.ver_diario',
+            'reportes.generar',
+        ],
         'control_acceso' => [
             'control_acceso.bitacora',
             'control_acceso.registrar',

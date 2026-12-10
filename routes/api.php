@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\NotificacionesController;
 use App\Http\Controllers\Api\PagoWebpayController;
 use App\Http\Controllers\Api\PaqueteriaController;
 use App\Http\Controllers\Api\RegistroResidenteController;
+use App\Http\Controllers\Api\ReporteDiarioAdminController;
 use App\Http\Controllers\Api\ReservaPagoWebpayController;
 use App\Http\Controllers\Api\ReservasController;
 use App\Http\Controllers\Api\ResidenteController;
@@ -124,6 +125,19 @@ Route::middleware(['auth:sanctum', 'puede:gastos.gestionar_multas'])->prefix('ad
     Route::post('multas', [GastosComunesAdminController::class, 'crearMulta']);
     Route::delete('multas/{multa}', [GastosComunesAdminController::class, 'eliminarMulta'])
         ->whereNumber('multa');
+});
+
+Route::middleware(['auth:sanctum', 'puede:reportes.ver_diario'])->prefix('admin/reportes-diarios')->group(function (): void {
+    Route::get('/', [ReporteDiarioAdminController::class, 'index']);
+    Route::get('{fecha}/descargar', [ReporteDiarioAdminController::class, 'descargar'])
+        ->where('fecha', '[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
+});
+
+Route::middleware(['auth:sanctum', 'puede:reportes.generar'])->prefix('admin/reportes-diarios')->group(function (): void {
+    Route::get('{fecha}/vista-previa', [ReporteDiarioAdminController::class, 'vistaPrevia'])
+        ->where('fecha', '[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
+    Route::post('{fecha}/generar', [ReporteDiarioAdminController::class, 'generar'])
+        ->where('fecha', '[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
 });
 
 Route::middleware(['auth:sanctum', 'puede:paqueteria.ver'])->group(function (): void {

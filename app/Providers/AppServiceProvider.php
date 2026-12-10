@@ -73,6 +73,14 @@ use Features\Paqueteria\Data\Repositories\PaqueteriaRepository;
 use Features\Paqueteria\Domain\Events\PaqueteRegistrado;
 use Features\Paqueteria\Domain\Events\PaqueteRetirado;
 use Features\Paqueteria\Domain\Repositories\PaqueteriaRepositoryInterface;
+use Features\Reportes\Data\Repositories\AlmacenReportesDisco;
+use Features\Reportes\Data\Repositories\ReporteDiarioRepository;
+use Features\Reportes\Data\Services\AgregadorReporteDiario;
+use Features\Reportes\Data\Services\ReportePdfDompdf;
+use Features\Reportes\Domain\Contracts\AgregadorReporteDiarioInterface;
+use Features\Reportes\Domain\Contracts\AlmacenReportesInterface;
+use Features\Reportes\Domain\Contracts\GeneradorPdfReporteInterface;
+use Features\Reportes\Domain\Repositories\ReporteDiarioRepositoryInterface;
 use Features\Reservas\Data\Listeners\NotificarReservaAprobada;
 use Features\Reservas\Data\Listeners\NotificarReservaCancelada;
 use Features\Reservas\Data\Listeners\NotificarReservaPagada;
@@ -165,6 +173,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ResidenteRepositoryInterface::class, ResidenteRepository::class);
         $this->app->bind(SuperadminRepositoryInterface::class, SuperadminRepository::class);
         $this->app->bind(VotacionesRepositoryInterface::class, VotacionesRepository::class);
+        $this->app->bind(ReporteDiarioRepositoryInterface::class, ReporteDiarioRepository::class);
+        $this->app->bind(AgregadorReporteDiarioInterface::class, AgregadorReporteDiario::class);
+        $this->app->bind(GeneradorPdfReporteInterface::class, ReportePdfDompdf::class);
+        $this->app->bind(AlmacenReportesInterface::class, fn (): AlmacenReportesInterface => new AlmacenReportesDisco(
+            (string) config('reportes.disco', 'reportes'),
+        ));
     }
 
     /**
