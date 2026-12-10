@@ -7,10 +7,12 @@ use Features\Dashboard\Domain\Entities\ModuloGeneral;
 use Features\Dashboard\Domain\Entities\ModuloSistema;
 use Features\Superadmin\Domain\Entities\ProyectoDetalle;
 use Features\Superadmin\Domain\Entities\TipoCondominio;
+use Features\Superadmin\Domain\Exceptions\EmailDuplicadoException;
 use Features\Superadmin\Domain\Exceptions\RecursoNoEncontradoException;
 use Features\Superadmin\Domain\Repositories\SuperadminRepositoryInterface;
 use Features\Superadmin\Domain\Services\NormalizadorEstructuraProyecto;
 use Features\Superadmin\Domain\Services\NormalizadorInstalacionesProyecto;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -24,6 +26,7 @@ final class GuardarPasoProyectoUseCase
         private readonly NormalizadorEstructuraProyecto $normalizadorEstructura,
         private readonly NormalizadorInstalacionesProyecto $normalizadorInstalaciones,
         private readonly PoliticaSeparacionRoles $politicaSeparacion,
+        private readonly CrearAdministradorUseCase $crearAdministrador,
     ) {}
 
     /**
@@ -33,6 +36,7 @@ final class GuardarPasoProyectoUseCase
      * @param  string[]|null  $modulos
      * @param  string[]|null  $modulosDeshabilitados
      * @param  string[]|null  $administradoresIds
+     * @param  array<int, array{nombre: string, correo: string, password: string}>|null  $administradoresNuevos
      *
      * @throws InvalidArgumentException
      * @throws RecursoNoEncontradoException
@@ -48,6 +52,7 @@ final class GuardarPasoProyectoUseCase
         ?array $modulos = null,
         ?array $modulosDeshabilitados = null,
         ?array $administradoresIds = null,
+        ?array $administradoresNuevos = null,
         bool $resetEstructura = false,
         bool $finalizar = false,
     ): ProyectoDetalle {
@@ -123,13 +128,60 @@ final class GuardarPasoProyectoUseCase
             }
         }
 
+        $administradoresNuevos ??= [];
+
+        if ($administradoresNuevos !== [] && ! $finalizar) {
+            throw new InvalidArgumentException('Los administradores nuevos solo se crean al finalizar el proyecto.');
+        }
+
+        $administradoresIds = $administradoresIds !== null
+            ? array_values(array_unique(array_map('strval', $administradoresIds)))
+            : null;
+
+        if ($finalizar
+            && $administradoresNuevos === []
+            && ($administradoresIds === null || $administradoresIds === [])) {
+            $administradoresIds = array_values(array_unique(array_map(
+                'strval',
+                $actual->administradoresIds(),
+            )));
+        }
+
         if ($administradoresIds !== null) {
+            if (count($administradoresIds) > 8) {
+                throw new InvalidArgumentException('El proyecto no puede tener más de 8 administradores.');
+            }
+
             foreach ($administradoresIds as $administradorId) {
                 if (! $this->politicaSeparacion->puedeSerAdministrador((string) $administradorId)) {
                     throw new InvalidArgumentException(
                         'Uno o más administradores no son válidos para la separación de roles.',
                     );
                 }
+            }
+        }
+
+        if ($finalizar) {
+            $totalAdministradores = count($administradoresIds ?? []) + count($administradoresNuevos);
+
+            if ($totalAdministradores < 1) {
+                throw new InvalidArgumentException('Debes asignar al menos un administrador.');
+            }
+
+            if ($totalAdministradores > 8) {
+                throw new InvalidArgumentException('El proyecto no puede tener más de 8 administradores.');
+            }
+
+            $correosNuevos = [];
+
+            foreach ($administradoresNuevos as $nuevo) {
+                $correo = mb_strtolower(trim((string) ($nuevo['correo'] ?? '')));
+
+                if ($correo === '' || isset($correosNuevos[$correo])) {
+                    throw new InvalidArgumentException('Los correos de los administradores nuevos deben ser únicos.');
+                }
+
+                $correosNuevos[$correo] = true;
             }
         }
 
@@ -147,6 +199,79 @@ final class GuardarPasoProyectoUseCase
             }
         }
 
+        if ($finalizar) {
+            return DB::transaction(function () use (
+                $id,
+                $nombre,
+                $descripcion,
+                $tipo,
+                $agrupacionesNormalizadas,
+                $clasificacionesNormalizadas,
+                $instalacionesNormalizadas,
+                $modulosValidos,
+                $modulosDeshabilitadosValidos,
+                $administradoresIds,
+                $administradoresNuevos,
+                $resetEstructura,
+            ): ProyectoDetalle {
+                $idsNuevos = [];
+
+                foreach ($administradoresNuevos as $nuevo) {
+                    try {
+                        $administrador = $this->crearAdministrador->execute(
+                            nombre: (string) ($nuevo['nombre'] ?? ''),
+                            correo: (string) ($nuevo['correo'] ?? ''),
+                            password: (string) ($nuevo['password'] ?? ''),
+                            proyectosIds: [$id],
+                        );
+                    } catch (EmailDuplicadoException $exception) {
+                        throw new InvalidArgumentException($exception->getMessage());
+                    }
+
+                    $idsNuevos[] = $administrador->id();
+                }
+
+                $todosLosAdministradores = array_values(array_unique(array_merge(
+                    $administradoresIds ?? [],
+                    $idsNuevos,
+                )));
+
+                if (count($todosLosAdministradores) < 1 || count($todosLosAdministradores) > 8) {
+                    throw new InvalidArgumentException('El proyecto debe tener entre 1 y 8 administradores.');
+                }
+
+                $this->repository->guardarPasoProyecto(
+                    $id,
+                    $nombre,
+                    $descripcion,
+                    $tipo,
+                    $agrupacionesNormalizadas,
+                    $clasificacionesNormalizadas,
+                    $instalacionesNormalizadas,
+                    $modulosValidos,
+                    $modulosDeshabilitadosValidos,
+                    $todosLosAdministradores,
+                    $resetEstructura,
+                );
+
+                $conteos = $this->repository->contarDatosProyecto($id);
+
+                if ($conteos['unidades_principales'] < 1) {
+                    throw new InvalidArgumentException('Debes definir la estructura del recinto antes de finalizar.');
+                }
+
+                if ($conteos['administradores'] < 1) {
+                    throw new InvalidArgumentException('Debes asignar al menos un administrador antes de finalizar.');
+                }
+
+                if ($conteos['modulos'] < 1) {
+                    throw new InvalidArgumentException('Debes habilitar al menos un módulo antes de finalizar.');
+                }
+
+                return $this->repository->marcarProyectoCompleto($id);
+            });
+        }
+
         $this->repository->guardarPasoProyecto(
             $id,
             $nombre,
@@ -161,25 +286,7 @@ final class GuardarPasoProyectoUseCase
             $resetEstructura,
         );
 
-        if (! $finalizar) {
-            return $this->repository->buscarProyecto($id);
-        }
-
-        $conteos = $this->repository->contarDatosProyecto($id);
-
-        if ($conteos['unidades_principales'] < 1) {
-            throw new InvalidArgumentException('Debes definir la estructura del recinto antes de finalizar.');
-        }
-
-        if ($conteos['administradores'] < 1) {
-            throw new InvalidArgumentException('Debes asignar al menos un administrador antes de finalizar.');
-        }
-
-        if ($conteos['modulos'] < 1) {
-            throw new InvalidArgumentException('Debes habilitar al menos un módulo antes de finalizar.');
-        }
-
-        return $this->repository->marcarProyectoCompleto($id);
+        return $this->repository->buscarProyecto($id);
     }
 
     /**

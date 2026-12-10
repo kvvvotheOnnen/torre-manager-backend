@@ -53,7 +53,7 @@ class CrearProyectoRequest extends FormRequest
             'estacionamientos' => ['nullable', 'integer', 'min:0', 'max:999'],
             'bodegas' => ['nullable', 'integer', 'min:0', 'max:999'],
 
-            'admin_ids' => ['required', 'array', 'min:1'],
+            'admin_ids' => ['required', 'array', 'min:1', 'max:8'],
             'admin_ids.*' => ['integer'],
         ];
     }

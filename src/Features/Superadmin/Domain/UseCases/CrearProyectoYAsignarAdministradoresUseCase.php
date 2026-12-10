@@ -86,6 +86,10 @@ final class CrearProyectoYAsignarAdministradoresUseCase
             throw new InvalidArgumentException('Debes asignar al menos un administrador.');
         }
 
+        if (count(array_unique($administradoresIds)) > 8) {
+            throw new InvalidArgumentException('El proyecto no puede tener más de 8 administradores.');
+        }
+
         $this->validarAdministradores($administradoresIds);
 
         $agrupacionesNormalizadas = $this->normalizadorEstructura->normalizar($tipo, $agrupaciones);
