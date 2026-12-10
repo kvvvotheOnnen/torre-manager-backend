@@ -180,7 +180,7 @@ class SuperadminProyectoBorradorTest extends TestCase
         $this->assertDatabaseCount('agrupaciones', 1);
 
         $this->patchJson("/api/superadmin/proyectos/{$id}/borrador", [
-            'tipo_condominio' => 'casas',
+            'tipo_condominio' => 'edificio',
         ])->assertOk();
 
         $this->assertDatabaseCount('agrupaciones', 0);

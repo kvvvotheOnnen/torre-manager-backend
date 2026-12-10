@@ -63,6 +63,10 @@ final class CrearProyectoYAsignarAdministradoresUseCase
             throw new InvalidArgumentException('El tipo de condominio no es válido.');
         }
 
+        if (! $tipo->puedeCrearse()) {
+            throw new InvalidArgumentException('El tipo de condominio seleccionado no está disponible para nuevos proyectos.');
+        }
+
         $modulosValidos = [];
         foreach ($modulos as $modulo) {
             $enum = ModuloSistema::tryFrom((string) $modulo);
@@ -80,6 +84,10 @@ final class CrearProyectoYAsignarAdministradoresUseCase
 
         if ($administradoresIds === []) {
             throw new InvalidArgumentException('Debes asignar al menos un administrador.');
+        }
+
+        if (count(array_unique($administradoresIds)) > 8) {
+            throw new InvalidArgumentException('El proyecto no puede tener más de 8 administradores.');
         }
 
         $this->validarAdministradores($administradoresIds);

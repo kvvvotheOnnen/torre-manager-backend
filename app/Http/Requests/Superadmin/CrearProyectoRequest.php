@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Superadmin;
 
+use Features\Superadmin\Domain\Entities\TipoCondominio;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CrearProyectoRequest extends FormRequest
 {
@@ -19,7 +21,11 @@ class CrearProyectoRequest extends FormRequest
         return [
             'nombre' => ['required', 'string', 'max:255'],
             'descripcion' => ['nullable', 'string', 'max:1000'],
-            'tipo_condominio' => ['required', 'string', 'in:torres,casas,edificio,mixto'],
+            'tipo_condominio' => [
+                'required',
+                'string',
+                Rule::in(self::tiposCreables()),
+            ],
             'modulos' => ['required', 'array', 'min:1'],
             'modulos.*' => ['string', 'in:infraestructura'],
 
@@ -47,8 +53,17 @@ class CrearProyectoRequest extends FormRequest
             'estacionamientos' => ['nullable', 'integer', 'min:0', 'max:999'],
             'bodegas' => ['nullable', 'integer', 'min:0', 'max:999'],
 
-            'admin_ids' => ['required', 'array', 'min:1'],
+            'admin_ids' => ['required', 'array', 'min:1', 'max:8'],
             'admin_ids.*' => ['integer'],
         ];
+    }
+
+    /** @return string[] */
+    private static function tiposCreables(): array
+    {
+        return array_map(
+            static fn (TipoCondominio $tipo): string => $tipo->value,
+            TipoCondominio::creables(),
+        );
     }
 }
