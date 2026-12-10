@@ -7,6 +7,7 @@ use DateTimeInterface;
 use Features\Reportes\Domain\Entities\EstadoReporteDiario;
 use Features\Reportes\Domain\Entities\ReporteDiario;
 use Features\Reportes\Domain\Repositories\ReporteDiarioRepositoryInterface;
+use Illuminate\Database\QueryException;
 
 final class ReporteDiarioRepository implements ReporteDiarioRepositoryInterface
 {
@@ -45,19 +46,7 @@ final class ReporteDiarioRepository implements ReporteDiarioRepositoryInterface
         array $datos = [],
         string $origen = 'manual',
     ): ReporteDiario {
-        $modelo = ReporteDiarioModel::query()
-            ->where('proyecto_id', $proyectoId)
-            ->whereDate('fecha', $fecha)
-            ->first();
-
-        if ($modelo === null) {
-            $modelo = new ReporteDiarioModel([
-                'proyecto_id' => $proyectoId,
-                'fecha' => $fecha,
-            ]);
-        }
-
-        $modelo->fill([
+        $atributos = [
             'estado' => $estado->value,
             'origen' => $origen,
             'ruta' => $ruta,
@@ -65,8 +54,38 @@ final class ReporteDiarioRepository implements ReporteDiarioRepositoryInterface
             'generado_at' => $estado === EstadoReporteDiario::Generado ? now() : null,
             'error' => $error,
             'datos' => $datos === [] ? null : $datos,
-        ]);
-        $modelo->save();
+        ];
+
+        $modelo = ReporteDiarioModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->whereDate('fecha', $fecha)
+            ->first();
+
+        if ($modelo === null) {
+            try {
+                $modelo = ReporteDiarioModel::query()->create(array_merge([
+                    'proyecto_id' => $proyectoId,
+                    'fecha' => $fecha,
+                ], $atributos));
+            } catch (QueryException $exception) {
+                // Otra generación concurrente insertó el registro justo antes;
+                // se recupera y se actualiza en vez de propagar un 500.
+                $modelo = ReporteDiarioModel::query()
+                    ->where('proyecto_id', $proyectoId)
+                    ->whereDate('fecha', $fecha)
+                    ->first();
+
+                if ($modelo === null) {
+                    throw $exception;
+                }
+
+                $modelo->fill($atributos);
+                $modelo->save();
+            }
+        } else {
+            $modelo->fill($atributos);
+            $modelo->save();
+        }
 
         return $this->aEntidad($modelo);
     }

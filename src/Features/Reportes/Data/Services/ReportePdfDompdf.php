@@ -10,7 +10,7 @@ use Features\Reportes\Domain\Entities\ContenidoReporteDiario;
 
 final class ReportePdfDompdf implements GeneradorPdfReporteInterface
 {
-    public function generar(ContenidoReporteDiario $contenido): string
+    public function generar(ContenidoReporteDiario $contenido, bool $parcial = false): string
     {
         $options = new Options;
         $options->set('isRemoteEnabled', false);
@@ -18,23 +18,30 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
         $options->set('defaultFont', 'DejaVu Sans');
 
         $dompdf = new Dompdf($options);
-        $dompdf->loadHtml($this->html($contenido), 'UTF-8');
+        $dompdf->loadHtml($this->html($contenido, $parcial), 'UTF-8');
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
 
         return (string) $dompdf->output();
     }
 
-    private function html(ContenidoReporteDiario $contenido): string
+    private function html(ContenidoReporteDiario $contenido, bool $parcial = false): string
     {
         $resumen = $contenido->resumen();
+        $ahora = now('America/Santiago');
+        $titulo = $parcial
+            ? 'Reporte parcial del día (en curso)'
+            : 'Reporte diario de operaciones';
+        $meta = $parcial
+            ? 'Corte a las '.e($ahora->format('H:i')).' · Generado por Torre Manager el '.e($ahora->format('d/m/Y H:i'))
+            : 'Generado por Torre Manager · '.e($ahora->format('d/m/Y H:i'));
 
         return '<!doctype html><html lang="es"><head><meta charset="utf-8"><style>'
             .$this->css()
             .'</style></head><body>'
-            .'<h1>Reporte diario de operaciones</h1>'
+            .'<h1>'.e($titulo).'</h1>'
             .'<p class="subtitulo">'.e($contenido->proyectoNombre()).' · '.e($this->fechaLarga($contenido->fecha())).'</p>'
-            .'<p class="meta">Generado por Torre Manager · '.e(now('America/Santiago')->format('d/m/Y H:i')).'</p>'
+            .'<p class="meta">'.$meta.'</p>'
             .$this->resumenNarrativo($resumen)
             .$this->tablaResumen($resumen)
             .$this->tabla(

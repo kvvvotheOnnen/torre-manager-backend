@@ -134,6 +134,8 @@ Route::middleware(['auth:sanctum', 'puede:reportes.ver_diario'])->prefix('admin/
 });
 
 Route::middleware(['auth:sanctum', 'puede:reportes.generar'])->prefix('admin/reportes-diarios')->group(function (): void {
+    Route::get('{fecha}/vista-previa', [ReporteDiarioAdminController::class, 'vistaPrevia'])
+        ->where('fecha', '[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
     Route::post('{fecha}/generar', [ReporteDiarioAdminController::class, 'generar'])
         ->where('fecha', '[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
 });

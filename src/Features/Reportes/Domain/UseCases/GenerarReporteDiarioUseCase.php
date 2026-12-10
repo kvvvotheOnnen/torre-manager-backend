@@ -50,13 +50,21 @@ final class GenerarReporteDiarioUseCase
                 origen: $origen,
             );
         } catch (Throwable $exception) {
-            $this->reportes->guardar(
-                proyectoId: $proyectoId,
-                fecha: $fecha,
-                estado: EstadoReporteDiario::Fallido,
-                error: mb_substr($exception->getMessage(), 0, 1000),
-                origen: $origen,
-            );
+            // Una regeneración fallida no debe destruir un reporte válido que
+            // ya está publicado: se conserva su metadata y su PDF intactos.
+            $reporteValido = $existente !== null
+                && $existente->estado() === EstadoReporteDiario::Generado
+                && $existente->ruta() !== null;
+
+            if (! $reporteValido) {
+                $this->reportes->guardar(
+                    proyectoId: $proyectoId,
+                    fecha: $fecha,
+                    estado: EstadoReporteDiario::Fallido,
+                    error: mb_substr($exception->getMessage(), 0, 1000),
+                    origen: $origen,
+                );
+            }
 
             throw $exception;
         }

@@ -22,8 +22,12 @@ final class GenerarReportesDiarios extends Command
         $zona = (string) config('reportes.zona', 'America/Santiago');
         $fecha = (string) ($this->option('fecha') ?: CarbonImmutable::now($zona)->subDay()->format('Y-m-d'));
 
-        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/', $fecha) !== 1) {
-            $this->error('La fecha debe tener formato YYYY-MM-DD.');
+        $parseada = CarbonImmutable::createFromFormat('!Y-m-d', $fecha);
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) !== 1
+            || $parseada === false
+            || $parseada->format('Y-m-d') !== $fecha) {
+            $this->error('La fecha debe ser una fecha real en formato YYYY-MM-DD.');
 
             return self::FAILURE;
         }

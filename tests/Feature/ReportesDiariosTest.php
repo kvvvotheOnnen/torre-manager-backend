@@ -18,10 +18,13 @@ use App\Models\User;
 use App\Models\Votacion;
 use App\Models\VotacionOpcion;
 use App\Models\VotacionVoto;
+use Features\Reportes\Domain\Contracts\GeneradorPdfReporteInterface;
+use Features\Reportes\Domain\Entities\ContenidoReporteDiario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use RuntimeException;
 use Smalot\PdfParser\Parser;
 use Tests\TestCase;
 
@@ -152,24 +155,11 @@ class ReportesDiariosTest extends TestCase
             'created_by' => $admin->getKey(),
         ]);
 
-        Sanctum::actingAs($admin);
-
-        $this->postJson(
-            '/api/admin/reportes-diarios/'.self::FECHA.'/generar',
-            [],
-            $this->cabecera($proyecto),
-        )->assertCreated();
-
-        $this->assertSame(
-            1,
-            ReporteDiario::query()->firstOrFail()->datos['resumen']['multas'],
-        );
-
-        $this->postJson(
-            '/api/admin/reportes-diarios/'.self::FECHA.'/generar',
-            ['forzar' => true],
-            $this->cabecera($proyecto),
-        )->assertCreated();
+        $this->artisan('reportes:generar-diario', [
+            '--fecha' => self::FECHA,
+            '--proyecto' => $proyecto->getKey(),
+            '--force' => true,
+        ])->assertSuccessful();
 
         $reporte = ReporteDiario::query()->firstOrFail();
 
@@ -242,6 +232,113 @@ class ReportesDiariosTest extends TestCase
         )->assertStatus(422);
 
         $this->assertSame(0, ReporteDiario::query()->count());
+    }
+
+    public function test_no_permite_generar_el_reporte_del_dia_actual_por_api(): void
+    {
+        [$proyecto, , $admin] = $this->estructura();
+        Sanctum::actingAs($admin);
+
+        $this->postJson(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/generar',
+            [],
+            $this->cabecera($proyecto),
+        )->assertStatus(422);
+
+        $this->assertSame(0, ReporteDiario::query()->count());
+    }
+
+    public function test_genera_vista_previa_sin_persistir_ni_guardar_en_disco(): void
+    {
+        [$proyecto, $unidad, $admin, $residente] = $this->estructura();
+        $this->crearEventos($proyecto, $unidad, $admin, $residente);
+
+        Sanctum::actingAs($admin);
+
+        $response = $this->get(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/vista-previa',
+            $this->cabecera($proyecto),
+        );
+
+        $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', (string) $response->getContent());
+        $this->assertSame(0, ReporteDiario::query()->count());
+        $this->assertSame([], Storage::disk('reportes')->allFiles());
+    }
+
+    public function test_vista_previa_solo_esta_disponible_para_el_dia_actual(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-11 12:00:00', 'America/Santiago'));
+
+        [$proyecto, , $admin] = $this->estructura();
+        Sanctum::actingAs($admin);
+
+        $this->get(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/vista-previa',
+            $this->cabecera($proyecto),
+        )->assertStatus(422);
+    }
+
+    public function test_descargar_fecha_pasada_recupera_metadata_desde_el_almacenamiento(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-11 12:00:00', 'America/Santiago'));
+
+        [$proyecto, , $admin] = $this->estructura();
+        $ruta = 'reportes/'.$proyecto->getKey().'/'.self::FECHA.'.pdf';
+        $contenido = '%PDF-1.4 recuperado desde el respaldo';
+        Storage::disk('reportes')->put($ruta, $contenido);
+
+        Sanctum::actingAs($admin);
+
+        $response = $this->get(
+            '/api/admin/reportes-diarios/'.self::FECHA.'/descargar',
+            $this->cabecera($proyecto),
+        );
+
+        $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame($contenido, (string) $response->getContent());
+
+        $reporte = ReporteDiario::query()->firstOrFail();
+
+        $this->assertSame('generado', $reporte->estado);
+        $this->assertSame('recuperado_s3', $reporte->origen);
+        $this->assertSame($ruta, $reporte->ruta);
+    }
+
+    public function test_regeneracion_fallida_conserva_el_reporte_valido(): void
+    {
+        [$proyecto, $unidad, $admin, $residente] = $this->estructura();
+        $this->crearEventos($proyecto, $unidad, $admin, $residente);
+
+        $this->artisan('reportes:generar-diario', [
+            '--fecha' => self::FECHA,
+            '--proyecto' => $proyecto->getKey(),
+        ])->assertSuccessful();
+
+        $original = ReporteDiario::query()->firstOrFail();
+        $rutaOriginal = $original->ruta;
+        $datosOriginales = $original->datos;
+
+        $this->app->instance(GeneradorPdfReporteInterface::class, new class implements GeneradorPdfReporteInterface
+        {
+            public function generar(ContenidoReporteDiario $contenido, bool $parcial = false): string
+            {
+                throw new RuntimeException('Fallo simulado de generación.');
+            }
+        });
+
+        $this->artisan('reportes:generar-diario', [
+            '--fecha' => self::FECHA,
+            '--proyecto' => $proyecto->getKey(),
+            '--force' => true,
+        ])->assertSuccessful();
+
+        $reporte = ReporteDiario::query()->firstOrFail();
+
+        $this->assertSame('generado', $reporte->estado);
+        $this->assertSame($rutaOriginal, $reporte->ruta);
+        $this->assertSame($datosOriginales, $reporte->datos);
+        $this->assertTrue(Storage::disk('reportes')->exists($rutaOriginal));
     }
 
     public function test_reconcilia_metadata_desde_los_pdfs_existentes(): void

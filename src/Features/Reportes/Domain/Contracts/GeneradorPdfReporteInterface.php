@@ -6,5 +6,5 @@ use Features\Reportes\Domain\Entities\ContenidoReporteDiario;
 
 interface GeneradorPdfReporteInterface
 {
-    public function generar(ContenidoReporteDiario $contenido): string;
+    public function generar(ContenidoReporteDiario $contenido, bool $parcial = false): string;
 }

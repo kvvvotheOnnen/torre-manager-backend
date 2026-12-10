@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Proyecto;
+use Carbon\CarbonImmutable;
 use Features\Reportes\Domain\Contracts\AlmacenReportesInterface;
 use Features\Reportes\Domain\Entities\EstadoReporteDiario;
 use Features\Reportes\Domain\Repositories\ReporteDiarioRepositoryInterface;
@@ -24,11 +25,16 @@ final class ReconciliarReportesS3 extends Command
         $proyectoFiltro = $this->option('proyecto');
         $fechaFiltro = $this->option('fecha');
 
-        if ($fechaFiltro !== null
-            && preg_match('/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/', (string) $fechaFiltro) !== 1) {
-            $this->error('La fecha debe tener formato YYYY-MM-DD.');
+        if ($fechaFiltro !== null) {
+            $parseada = CarbonImmutable::createFromFormat('!Y-m-d', (string) $fechaFiltro);
 
-            return self::FAILURE;
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $fechaFiltro) !== 1
+                || $parseada === false
+                || $parseada->format('Y-m-d') !== (string) $fechaFiltro) {
+                $this->error('La fecha debe ser una fecha real en formato YYYY-MM-DD.');
+
+                return self::FAILURE;
+            }
         }
 
         $patron = '#^'.preg_quote($prefijo, '#').'/(\d+)/(\d{4}-\d{2}-\d{2})\.pdf$#';
