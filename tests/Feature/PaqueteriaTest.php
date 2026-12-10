@@ -6,6 +6,7 @@ use App\Models\Agrupacion;
 use App\Models\Paquete;
 use App\Models\Proyecto;
 use App\Models\UnidadPrincipal;
+use App\Models\UnidadUsuario;
 use App\Models\User;
 use Features\Auth\Domain\Entities\Rol;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -426,6 +427,127 @@ class PaqueteriaTest extends TestCase
         $this->assertDatabaseHas('paquetes', [
             'id' => $paquete->getKey(),
             'descripcion' => $paquete->descripcion,
+        ]);
+    }
+
+    public function test_quien_dejo_una_unidad_no_ve_paquetes_del_nuevo_ocupante(): void
+    {
+        $proyecto = Proyecto::factory()->create();
+        [$anterior, $nueva] = $this->unidadesDe($proyecto, 2);
+        $residente = $this->residenteEn($proyecto);
+        $this->vincular($residente, $anterior, 'arrendatario', actual: false);
+        $this->vincular($residente, $nueva, 'arrendatario');
+        $nuevoOcupante = $this->residenteEn($proyecto);
+        $this->vincular($nuevoOcupante, $anterior, 'arrendatario');
+
+        Paquete::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $anterior->getKey(),
+            'residente_id' => $nuevoOcupante->getKey(),
+            'descripcion' => 'Del nuevo ocupante',
+        ]);
+        Paquete::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $anterior->getKey(),
+            'residente_id' => $residente->getKey(),
+            'descripcion' => 'Mio de antes',
+        ]);
+        Paquete::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'unidad_principal_id' => $nueva->getKey(),
+            'residente_id' => null,
+            'descripcion' => 'De mi unidad actual',
+        ]);
+
+        Sanctum::actingAs($residente);
+
+        $descripciones = collect(
+            $this->getJson('/api/paqueteria', ['X-Proyecto-Id' => $proyecto->getKey()])
+                ->assertOk()
+                ->json('paquetes'),
+        )->pluck('descripcion')->sort()->values()->all();
+
+        $this->assertSame(['De mi unidad actual', 'Mio de antes'], $descripciones);
+    }
+
+    public function test_propietario_con_dos_unidades_ve_los_paquetes_de_ambas(): void
+    {
+        $proyecto = Proyecto::factory()->create();
+        [$primera, $segunda] = $this->unidadesDe($proyecto, 2);
+        $propietario = $this->residenteEn($proyecto, Rol::Propietario);
+        $this->vincular($propietario, $primera, 'propietario');
+        $this->vincular($propietario, $segunda, 'propietario');
+
+        foreach ([$primera, $segunda] as $unidad) {
+            Paquete::factory()->create([
+                'proyecto_id' => $proyecto->getKey(),
+                'unidad_principal_id' => $unidad->getKey(),
+                'residente_id' => null,
+            ]);
+        }
+        Paquete::factory()->create(['proyecto_id' => $proyecto->getKey()]);
+
+        Sanctum::actingAs($propietario);
+
+        $this->getJson('/api/paqueteria', ['X-Proyecto-Id' => $proyecto->getKey()])
+            ->assertOk()
+            ->assertJsonCount(2, 'paquetes');
+    }
+
+    public function test_rol_global_de_staff_no_da_vision_total_donde_es_propietario(): void
+    {
+        $administrado = Proyecto::factory()->create();
+        $vivienda = Proyecto::factory()->create();
+        [$unidad] = $this->unidadesDe($vivienda, 1);
+
+        $usuario = User::factory()->administrador()->create(['proyecto_id' => null]);
+        $usuario->proyectos()->attach($administrado, ['rol' => 'administrador', 'estado' => 'activo']);
+        $usuario->proyectos()->attach($vivienda, ['rol' => 'propietario', 'estado' => 'activo']);
+        $this->vincular($usuario, $unidad, 'propietario');
+
+        Paquete::factory()->create([
+            'proyecto_id' => $vivienda->getKey(),
+            'unidad_principal_id' => $unidad->getKey(),
+            'residente_id' => null,
+            'descripcion' => 'De mi depto',
+        ]);
+        Paquete::factory()->count(2)->create(['proyecto_id' => $vivienda->getKey()]);
+
+        Sanctum::actingAs($usuario);
+
+        $this->getJson('/api/paqueteria', ['X-Proyecto-Id' => $vivienda->getKey()])
+            ->assertOk()
+            ->assertJsonCount(1, 'paquetes')
+            ->assertJsonPath('paquetes.0.descripcion', 'De mi depto');
+    }
+
+    /** @return UnidadPrincipal[] */
+    private function unidadesDe(Proyecto $proyecto, int $cantidad): array
+    {
+        $agrupacion = Agrupacion::factory()->create(['proyecto_id' => $proyecto->getKey()]);
+
+        return UnidadPrincipal::factory()->count($cantidad)->create([
+            'agrupacion_id' => $agrupacion->getKey(),
+        ])->all();
+    }
+
+    private function residenteEn(Proyecto $proyecto, Rol $rol = Rol::Residente): User
+    {
+        $usuario = User::factory()->create(['rol' => $rol->value, 'proyecto_id' => null]);
+        $usuario->proyectos()->attach($proyecto, ['rol' => $rol->value, 'estado' => 'activo']);
+
+        return $usuario;
+    }
+
+    private function vincular(User $usuario, UnidadPrincipal $unidad, string $tipo, bool $actual = true): void
+    {
+        UnidadUsuario::query()->create([
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $usuario->getKey(),
+            'tipo_vinculo' => $tipo,
+            'fecha_inicio' => now()->subYear()->toDateString(),
+            'fecha_fin' => $actual ? null : now()->subMonth()->toDateString(),
+            'es_actual' => $actual,
         ]);
     }
 }

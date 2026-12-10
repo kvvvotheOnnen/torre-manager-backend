@@ -7,6 +7,7 @@ use Features\Acceso\Domain\Entities\UnidadContexto;
 use Features\Acceso\Domain\Services\AccesoProyectoService;
 use Features\Acceso\Domain\UseCases\ListarContextosUnidadesUseCase;
 use Features\Archivos\Domain\Contracts\AlmacenArchivos;
+use Features\Dashboard\Domain\Contracts\AutorizadorCapacidades;
 use Features\Paqueteria\Domain\Entities\Paquete;
 use Features\Paqueteria\Domain\Exceptions\PaqueteNoEncontradoException;
 use Features\Paqueteria\Domain\Exceptions\PaqueteYaRetiradoException;
@@ -35,6 +36,7 @@ final class PaqueteriaController extends Controller
         private readonly ListarContextosUnidadesUseCase $listarUnidadesUseCase,
         private readonly AccesoProyectoService $acceso,
         private readonly AlmacenArchivos $almacen,
+        private readonly AutorizadorCapacidades $autorizador,
     ) {}
 
     public function registrar(Request $request): JsonResponse
@@ -91,13 +93,16 @@ final class PaqueteriaController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $usuario = $request->user();
-        $proyectoId = $this->proyectoIdSolicitado($request);
+        $usuarioId = (string) $request->user()->getAuthIdentifier();
+        // El middleware `puede:paqueteria.ver` ya exige un proyecto activo.
+        $proyectoId = (string) $this->proyectoIdSolicitado($request);
 
+        // Quién ve todo el proyecto se decide por capacidad en el proyecto
+        // activo, no por el rol global del usuario.
         $paquetes = $this->listarUseCase->execute(
-            (string) $usuario->getAuthIdentifier(),
-            $usuario->rol,
+            $usuarioId,
             $proyectoId,
+            $this->autorizador->puede($usuarioId, $proyectoId, 'paqueteria.gestionar'),
         );
 
         return response()->json([

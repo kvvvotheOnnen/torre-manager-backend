@@ -14,8 +14,10 @@ final class ListarPaquetesUseCase
     /**
      * @return Paquete[]
      */
-    public function execute(string $usuarioId, string $rol, ?string $proyectoId = null): array
+    public function execute(string $usuarioId, string $proyectoId, bool $gestionaProyecto): array
     {
-        return $this->repository->listar($usuarioId, $rol, $proyectoId);
+        return $gestionaProyecto
+            ? $this->repository->listarDelProyecto($proyectoId)
+            : $this->repository->listarDelResidente($usuarioId, $proyectoId);
     }
 }
