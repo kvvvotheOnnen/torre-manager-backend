@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Smalot\PdfParser\Parser;
 use Tests\TestCase;
 
 class ReportesDiariosTest extends TestCase
@@ -63,11 +64,25 @@ class ReportesDiariosTest extends TestCase
         $this->assertSame(1, $reporte->datos['resumen']['pagos_gastos_comunes']);
         $this->assertSame(1, $reporte->datos['resumen']['solicitudes_creadas']);
         $this->assertSame(1, $reporte->datos['resumen']['solicitudes_decididas']);
-        $this->assertSame(1, $reporte->datos['resumen']['cambios_unidad']);
+        $this->assertSame(2, $reporte->datos['resumen']['cambios_unidad']);
         $this->assertSame(1, $reporte->datos['resumen']['paquetes_recibidos']);
         $this->assertSame(1, $reporte->datos['resumen']['paquetes_retirados']);
         $this->assertSame(1, $reporte->datos['resumen']['votaciones_iniciadas']);
         $this->assertSame(1, $reporte->datos['resumen']['votos']);
+
+        $cambios = $reporte->datos['cambios_unidad'];
+        $this->assertStringContainsString('Residente: Residente Demo', $cambios[0]['detalle']);
+        $this->assertStringContainsString('Desde: Torre A · Torre A-101', $cambios[0]['detalle']);
+        $this->assertStringContainsString('Hacia: Torre A · Torre A-202', $cambios[0]['detalle']);
+        $this->assertStringContainsString('Reservas reasignadas: 1', $cambios[0]['detalle']);
+        $this->assertStringContainsString('Paquetes reasignados: 2', $cambios[0]['detalle']);
+        $this->assertStringNotContainsString('{', $cambios[0]['detalle']);
+        $this->assertStringNotContainsString('unidad_principal_id', $cambios[0]['detalle']);
+        $this->assertStringNotContainsString('10000000-8', $cambios[0]['detalle']);
+        $this->assertSame('Liberación de unidad', $cambios[1]['tipo']);
+        $this->assertStringContainsString('Ocupantes: 2', $cambios[1]['detalle']);
+        $this->assertStringContainsString('Residente Demo', $cambios[1]['detalle']);
+        $this->assertArrayNotHasKey('opcion', $reporte->datos['votos'][0]);
 
         $ruta = 'reportes/'.$proyecto->getKey().'/'.self::FECHA.'.pdf';
         $this->assertTrue(Storage::disk('reportes')->exists($ruta));
@@ -75,6 +90,18 @@ class ReportesDiariosTest extends TestCase
             '%PDF',
             Storage::disk('reportes')->get($ruta),
         );
+
+        $textoPdf = (new Parser)
+            ->parseFile(Storage::disk('reportes')->path($ruta))
+            ->getText();
+
+        $this->assertStringContainsString('Residente: Residente Demo', $textoPdf);
+        $this->assertStringContainsString('Cambio de unidad', $textoPdf);
+        $this->assertStringContainsString('Liberación de unidad', $textoPdf);
+        $this->assertStringNotContainsString('unidad_principal_id', $textoPdf);
+        $this->assertStringNotContainsString('vinculo_origen_id', $textoPdf);
+        $this->assertStringNotContainsString('10000000-8', $textoPdf);
+        $this->assertStringNotContainsString('Opción', $textoPdf);
     }
 
     public function test_lista_y_descarga_el_reporte_para_el_admin_del_proyecto(): void
@@ -253,9 +280,50 @@ class ReportesDiariosTest extends TestCase
         HistorialCambioUnidadResidente::query()->create([
             'proyecto_id' => $proyecto->getKey(),
             'usuario_id' => $admin->getKey(),
-            'tipo' => 'cambio',
-            'resumen' => 'Cambio de unidad de prueba',
-            'datos' => ['unidad_anterior' => 'Torre A-101'],
+            'tipo' => 'mover',
+            'resumen' => 'Residente Demo se movió de Torre A-101 a Torre A-202.',
+            'datos' => [
+                'residente' => [
+                    'usuario_id' => $residente->getKey(),
+                    'nombre' => 'Residente Demo',
+                    'rut' => '10000000-8',
+                    'tipo_vinculo' => 'arrendatario',
+                ],
+                'origen' => [
+                    'unidad_principal_id' => $unidad->getKey(),
+                    'identificador' => 'Torre A-101',
+                    'agrupacion' => 'Torre A',
+                ],
+                'destino' => [
+                    'unidad_principal_id' => '999',
+                    'identificador' => 'Torre A-202',
+                    'agrupacion' => 'Torre A',
+                ],
+                'vinculo_origen_id' => '1',
+                'vinculo_destino_id' => '2',
+                'reasignaciones' => [
+                    'reservas' => ['cantidad' => 1, 'ids' => ['r1']],
+                    'paquetes' => ['cantidad' => 2, 'ids' => ['p1', 'p2']],
+                ],
+            ],
+        ]);
+
+        HistorialCambioUnidadResidente::query()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'usuario_id' => $admin->getKey(),
+            'tipo' => 'liberar',
+            'resumen' => 'Unidad Torre A-101 liberada.',
+            'datos' => [
+                'unidad' => [
+                    'unidad_principal_id' => $unidad->getKey(),
+                    'identificador' => 'Torre A-101',
+                    'agrupacion' => 'Torre A',
+                ],
+                'ocupantes' => [
+                    ['nombre' => 'Residente Demo'],
+                    ['nombre' => 'Ocupante Dos'],
+                ],
+            ],
         ]);
 
         Paquete::query()->create([

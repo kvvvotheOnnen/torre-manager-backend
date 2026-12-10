@@ -85,7 +85,7 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
                 'monto' => (int) $multa->monto,
                 'motivo' => (string) $multa->motivo,
                 'administrador' => $multa->creador?->nombre,
-                'estado' => (string) $multa->estado,
+                'estado' => $this->estadoMultaLegible((string) $multa->estado),
                 'creado_en' => $multa->created_at?->timezone('America/Santiago')->format('Y-m-d H:i'),
             ])
             ->all();
@@ -103,7 +103,7 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
             ->get()
             ->map(fn (PagoGastoComun $pago): array => [
                 'id' => (string) $pago->getKey(),
-                'periodo' => (string) ($pago->boleta?->periodo?->periodo ?? ''),
+                'periodo' => $this->periodoLegible((string) ($pago->boleta?->periodo?->periodo ?? '')),
                 'unidad' => (string) ($pago->unidadPrincipal?->identificador ?? ''),
                 'agrupacion' => $pago->unidadPrincipal?->agrupacion?->nombre,
                 'monto' => (int) $pago->monto,
@@ -127,8 +127,8 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
                 'id' => (string) $solicitud->getKey(),
                 'unidad' => (string) ($solicitud->unidadPrincipal?->identificador ?? ''),
                 'agrupacion' => $solicitud->unidadPrincipal?->agrupacion?->nombre,
-                'tipo' => (string) $solicitud->tipo_solicitud,
-                'estado' => (string) $solicitud->estado,
+                'tipo' => $this->tipoSolicitudLegible((string) $solicitud->tipo_solicitud),
+                'estado' => $this->estadoSolicitudLegible((string) $solicitud->estado),
                 'solicitante' => $solicitud->personas->firstWhere('es_principal', true)?->nombre,
                 'creado_en' => $solicitud->created_at?->timezone('America/Santiago')->format('Y-m-d H:i'),
             ])
@@ -149,7 +149,7 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
                 'id' => (string) $solicitud->getKey(),
                 'unidad' => (string) ($solicitud->unidadPrincipal?->identificador ?? ''),
                 'agrupacion' => $solicitud->unidadPrincipal?->agrupacion?->nombre,
-                'estado' => (string) $solicitud->estado,
+                'estado' => $this->estadoSolicitudLegible((string) $solicitud->estado),
                 'solicitante' => $solicitud->personas->firstWhere('es_principal', true)?->nombre,
                 'decidido_por' => $solicitud->decididoPor?->nombre,
                 'motivo_rechazo' => $solicitud->motivo_rechazo,
@@ -166,13 +166,14 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
             ->where('proyecto_id', $proyectoId)
             ->whereBetween('created_at', [$inicio, $fin])
             ->orderBy('created_at')
+            ->orderBy('id')
             ->get()
             ->map(fn (HistorialCambioUnidadResidente $cambio): array => [
                 'id' => (string) $cambio->getKey(),
-                'tipo' => (string) $cambio->tipo,
+                'tipo' => $this->tipoCambioLegible((string) $cambio->tipo),
                 'resumen' => (string) $cambio->resumen,
+                'detalle' => $this->detalleCambio((string) $cambio->tipo, $cambio->datos ?? []),
                 'usuario' => $cambio->usuario?->nombre,
-                'datos' => $cambio->datos ?? [],
                 'creado_en' => $cambio->created_at?->timezone('America/Santiago')->format('Y-m-d H:i'),
             ])
             ->all();
@@ -244,7 +245,7 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
     private function votos(string $proyectoId, CarbonImmutable $inicio, CarbonImmutable $fin): array
     {
         $votos = VotacionVoto::query()
-            ->with(['votacion', 'opcion', 'usuario'])
+            ->with(['votacion', 'usuario'])
             ->whereHas('votacion', fn ($query) => $query->where('proyecto_id', $proyectoId))
             ->whereBetween('created_at', [$inicio, $fin])
             ->orderBy('created_at')
@@ -259,12 +260,146 @@ final class AgregadorReporteDiario implements AgregadorReporteDiarioInterface
             ->map(fn (VotacionVoto $voto): array => [
                 'id' => (string) $voto->getKey(),
                 'votacion' => (string) ($voto->votacion?->titulo ?? ''),
-                'opcion' => (string) ($voto->opcion?->etiqueta ?? ''),
                 'usuario' => $voto->usuario?->nombre,
                 'unidades' => $unidadesPorUsuario[(string) $voto->usuario_id] ?? [],
                 'votado_en' => $voto->created_at?->timezone('America/Santiago')->format('Y-m-d H:i'),
             ])
             ->all();
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function detalleCambio(string $tipo, array $datos): string
+    {
+        return match ($tipo) {
+            'mover' => $this->detalleMover($datos),
+            'liberar' => $this->detalleLiberar($datos),
+            default => 'Sin detalle disponible.',
+        };
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function detalleMover(array $datos): string
+    {
+        $residente = $this->mapa($datos['residente'] ?? null);
+        $reasignaciones = $this->mapa($datos['reasignaciones'] ?? null);
+        $reservas = $this->mapa($reasignaciones['reservas'] ?? null);
+        $paquetes = $this->mapa($reasignaciones['paquetes'] ?? null);
+
+        return 'Residente: '.$this->texto($residente['nombre'] ?? 'Residente')
+            .' · Desde: '.$this->etiquetaUnidad($this->mapa($datos['origen'] ?? null))
+            .' · Hacia: '.$this->etiquetaUnidad($this->mapa($datos['destino'] ?? null))
+            .' · Reservas reasignadas: '.(int) ($reservas['cantidad'] ?? 0)
+            .' · Paquetes reasignados: '.(int) ($paquetes['cantidad'] ?? 0);
+    }
+
+    /** @param array<string, mixed> $datos */
+    private function detalleLiberar(array $datos): string
+    {
+        $ocupantes = is_array($datos['ocupantes'] ?? null) ? $datos['ocupantes'] : [];
+        $nombres = [];
+
+        foreach ($ocupantes as $ocupante) {
+            if (! is_array($ocupante)) {
+                continue;
+            }
+
+            $nombre = $this->texto($ocupante['nombre'] ?? '');
+
+            if ($nombre !== '') {
+                $nombres[] = $nombre;
+            }
+        }
+
+        $detalle = 'Unidad: '.$this->etiquetaUnidad($this->mapa($datos['unidad'] ?? null))
+            .' · Ocupantes: '.count($ocupantes);
+
+        return $nombres === [] ? $detalle : $detalle.' ('.implode(', ', $nombres).')';
+    }
+
+    /** @param array<string, mixed> $unidad */
+    private function etiquetaUnidad(array $unidad): string
+    {
+        $partes = array_values(array_filter([
+            $this->texto($unidad['agrupacion'] ?? ''),
+            $this->texto($unidad['identificador'] ?? ''),
+        ], static fn (string $parte): bool => trim($parte) !== ''));
+
+        return $partes === [] ? 'Unidad sin identificar' : implode(' · ', $partes);
+    }
+
+    private function tipoCambioLegible(string $tipo): string
+    {
+        return match ($tipo) {
+            'mover' => 'Cambio de unidad',
+            'liberar' => 'Liberación de unidad',
+            default => ucfirst($tipo),
+        };
+    }
+
+    private function tipoSolicitudLegible(string $tipo): string
+    {
+        return match ($tipo) {
+            'propietario' => 'Propietario',
+            'arrendatario' => 'Arrendatario',
+            'residente' => 'Residente',
+            'familiar' => 'Familiar',
+            default => ucfirst($tipo),
+        };
+    }
+
+    private function estadoMultaLegible(string $estado): string
+    {
+        return match ($estado) {
+            'pendiente' => 'Pendiente',
+            'pagada' => 'Pagada',
+            'eliminada' => 'Eliminada',
+            default => ucfirst($estado),
+        };
+    }
+
+    private function estadoSolicitudLegible(string $estado): string
+    {
+        return match ($estado) {
+            'pendiente' => 'Pendiente',
+            'aprobada' => 'Aprobada',
+            'rechazada' => 'Rechazada',
+            default => ucfirst($estado),
+        };
+    }
+
+    private function periodoLegible(string $periodo): string
+    {
+        if (preg_match('/^(\d{4})-(\d{2})$/', $periodo, $partes) !== 1) {
+            return $periodo !== '' ? $periodo : '-';
+        }
+
+        $meses = [
+            1 => 'enero',
+            2 => 'febrero',
+            3 => 'marzo',
+            4 => 'abril',
+            5 => 'mayo',
+            6 => 'junio',
+            7 => 'julio',
+            8 => 'agosto',
+            9 => 'septiembre',
+            10 => 'octubre',
+            11 => 'noviembre',
+            12 => 'diciembre',
+        ];
+
+        return ($meses[(int) $partes[2]] ?? $partes[2]).' '.$partes[1];
+    }
+
+    private function texto(mixed $valor): string
+    {
+        return is_scalar($valor) ? trim((string) $valor) : '';
+    }
+
+    /** @return array<string, mixed> */
+    private function mapa(mixed $valor): array
+    {
+        return is_array($valor) ? $valor : [];
     }
 
     /**

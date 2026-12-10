@@ -2,6 +2,7 @@
 
 namespace Features\Reportes\Data\Services;
 
+use Carbon\CarbonImmutable;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Features\Reportes\Domain\Contracts\GeneradorPdfReporteInterface;
@@ -32,16 +33,17 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
             .$this->css()
             .'</style></head><body>'
             .'<h1>Reporte diario de operaciones</h1>'
-            .'<p class="subtitulo">'.e($contenido->proyectoNombre()).' · '.e($contenido->fecha()).'</p>'
-            .'<p class="meta">Generado por Torre Manager · '.e(now('America/Santiago')->format('Y-m-d H:i')).'</p>'
+            .'<p class="subtitulo">'.e($contenido->proyectoNombre()).' · '.e($this->fechaLarga($contenido->fecha())).'</p>'
+            .'<p class="meta">Generado por Torre Manager · '.e(now('America/Santiago')->format('d/m/Y H:i')).'</p>'
+            .$this->resumenNarrativo($resumen)
             .$this->tablaResumen($resumen)
             .$this->tabla(
                 'Multas aplicadas',
-                ['Unidad', 'Monto', 'Motivo', 'Administrador', 'Estado', 'Fecha'],
+                ['Unidad', 'Motivo', 'Monto', 'Aplicada por', 'Estado', 'Hora'],
                 array_map(static fn (array $item): array => [
                     $item['unidad'],
-                    self::clp((int) $item['monto']),
                     $item['motivo'],
+                    self::clp((int) $item['monto']),
                     $item['administrador'] ?? '-',
                     $item['estado'],
                     $item['creado_en'] ?? '-',
@@ -49,19 +51,18 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
             )
             .$this->tabla(
                 'Gastos comunes pagados',
-                ['Periodo', 'Unidad', 'Monto', 'Incluye multa', 'Multa', 'Pagado'],
+                ['Unidad', 'Período', 'Monto', '¿Incluyó multa?', 'Hora'],
                 array_map(static fn (array $item): array => [
-                    $item['periodo'],
                     $item['unidad'],
+                    $item['periodo'],
                     self::clp((int) $item['monto']),
                     $item['incluye_multas'] ? 'Sí' : 'No',
-                    self::clp((int) $item['monto_multas']),
                     $item['pagado_en'] ?? '-',
                 ], $contenido->gastos()),
             )
             .$this->tabla(
                 'Solicitudes creadas',
-                ['Unidad', 'Tipo', 'Estado', 'Solicitante', 'Fecha'],
+                ['Unidad', 'Tipo', 'Estado', 'Solicitante', 'Hora'],
                 array_map(static fn (array $item): array => [
                     $item['unidad'],
                     $item['tipo'],
@@ -72,7 +73,7 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
             )
             .$this->tabla(
                 'Solicitudes decididas',
-                ['Unidad', 'Estado', 'Solicitante', 'Decidido por', 'Motivo', 'Fecha'],
+                ['Unidad', 'Estado', 'Solicitante', 'Decidida por', 'Motivo del rechazo', 'Hora'],
                 array_map(static fn (array $item): array => [
                     $item['unidad'],
                     $item['estado'],
@@ -84,14 +85,16 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
             )
             .$this->tabla(
                 'Cambios de unidad',
-                ['Tipo', 'Resumen', 'Usuario', 'Datos', 'Fecha'],
+                ['Tipo', 'Resumen', 'Detalle', 'Gestionado por', 'Hora'],
                 array_map(static fn (array $item): array => [
                     $item['tipo'],
                     $item['resumen'],
+                    $item['detalle'] ?? 'Sin detalle disponible.',
                     $item['usuario'] ?? '-',
-                    $item['datos'] === [] ? '-' : json_encode($item['datos'], JSON_UNESCAPED_UNICODE),
                     $item['creado_en'] ?? '-',
                 ], $contenido->cambiosUnidad()),
+                true,
+                ['12%', '24%', '40%', '14%', '10%'],
             )
             .$this->tabla(
                 'Paquetes recibidos',
@@ -117,7 +120,7 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
             )
             .$this->tabla(
                 'Votaciones iniciadas',
-                ['Título', 'Inicio', 'Fin', 'Creada por'],
+                ['Votación', 'Inicio', 'Fin', 'Creada por'],
                 array_map(static fn (array $item): array => [
                     $item['titulo'],
                     $item['fecha_inicio'] ?? '-',
@@ -126,13 +129,12 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
                 ], $contenido->votacionesIniciadas()),
             )
             .$this->tabla(
-                'Votos emitidos',
-                ['Votación', 'Opción', 'Votante', 'Unidades', 'Fecha'],
+                'Participación en votaciones',
+                ['Votación', 'Votante', 'Unidades', 'Hora'],
                 array_map(static fn (array $item): array => [
                     $item['votacion'],
-                    $item['opcion'],
                     $item['usuario'] ?? '-',
-                    implode(', ', $item['unidades']),
+                    $item['unidades'] === [] ? 'Sin unidad' : implode(', ', $item['unidades']),
                     $item['votado_en'] ?? '-',
                 ], $contenido->votos()),
             )
@@ -168,15 +170,31 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
      * @param  array<int, string>  $headers
      * @param  array<int, array<int, mixed>>  $filas
      */
-    private function tabla(string $titulo, array $headers, array $filas): string
-    {
+    private function tabla(
+        string $titulo,
+        array $headers,
+        array $filas,
+        bool $fija = false,
+        array $anchos = [],
+    ): string {
+        $clase = $fija ? ' class="tabla-fija"' : '';
         $html = '<h2>'.e($titulo).'</h2>';
 
         if ($filas === []) {
-            return $html.'<p class="vacio">Sin registros.</p>';
+            return $html.'<p class="vacio">Sin movimientos registrados.</p>';
         }
 
-        $html .= '<table><thead><tr>';
+        $html .= '<table'.$clase.'>';
+
+        if ($anchos !== []) {
+            $html .= '<colgroup>';
+            foreach ($anchos as $ancho) {
+                $html .= '<col style="width:'.e((string) $ancho).'">';
+            }
+            $html .= '</colgroup>';
+        }
+
+        $html .= '<thead><tr>';
         foreach ($headers as $header) {
             $html .= '<th>'.e($header).'</th>';
         }
@@ -193,6 +211,50 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
         return $html.'</tbody></table>';
     }
 
+    /** @param array<string, mixed> $resumen */
+    private function resumenNarrativo(array $resumen): string
+    {
+        $multas = (int) ($resumen['multas'] ?? 0);
+        $pagos = (int) ($resumen['pagos_gastos_comunes'] ?? 0);
+        $solicitudes = (int) ($resumen['solicitudes_creadas'] ?? 0);
+        $decididas = (int) ($resumen['solicitudes_decididas'] ?? 0);
+        $cambios = (int) ($resumen['cambios_unidad'] ?? 0);
+        $recibidos = (int) ($resumen['paquetes_recibidos'] ?? 0);
+        $retirados = (int) ($resumen['paquetes_retirados'] ?? 0);
+        $votaciones = (int) ($resumen['votaciones_iniciadas'] ?? 0);
+        $votos = (int) ($resumen['votos'] ?? 0);
+
+        $partes = [
+            $multas === 0
+                ? 'No se aplicaron multas.'
+                : ($multas === 1
+                    ? 'Se aplicó 1 multa por '.self::clp((int) ($resumen['monto_multas'] ?? 0)).'.'
+                    : 'Se aplicaron '.$multas.' multas por '.self::clp((int) ($resumen['monto_multas'] ?? 0)).'.'),
+            $pagos === 0
+                ? 'No se registraron pagos de gasto común.'
+                : ($pagos === 1
+                    ? 'Se pagó 1 gasto común por '.self::clp((int) ($resumen['monto_pagos_gastos_comunes'] ?? 0)).'.'
+                    : 'Se pagaron '.$pagos.' gastos comunes por '.self::clp((int) ($resumen['monto_pagos_gastos_comunes'] ?? 0)).'.'),
+            'Se recibieron '.$solicitudes.' solicitudes y se decidieron '.$decididas.'.',
+            'Se registraron '.$cambios.' cambios de unidad.',
+            'Llegaron '.$recibidos.' paquetes y se retiraron '.$retirados.'.',
+            'Se iniciaron '.$votaciones.' votaciones y votaron '.$votos.' personas.',
+        ];
+
+        return '<div class="resumen-texto">'.e(implode(' ', $partes)).'</div>';
+    }
+
+    private function fechaLarga(string $fecha): string
+    {
+        try {
+            return CarbonImmutable::parse($fecha)
+                ->locale('es')
+                ->translatedFormat('l j \d\e F \d\e Y');
+        } catch (\Throwable) {
+            return $fecha;
+        }
+    }
+
     private function css(): string
     {
         return <<<'CSS'
@@ -203,8 +265,11 @@ final class ReportePdfDompdf implements GeneradorPdfReporteInterface
             .subtitulo { font-size: 10px; margin: 0 0 2px; color: #334155; }
             .meta { font-size: 8px; margin: 0 0 8px; color: #64748b; }
             .vacio { color: #64748b; margin: 2px 0 8px; }
+            .resumen-texto { color: #334155; font-size: 9px; line-height: 1.45; margin: 4px 0 10px; }
             table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+            .tabla-fija { table-layout: fixed; }
             th { background: #e2e8f0; color: #0f172a; text-align: left; padding: 4px; border: 0.5px solid #cbd5e1; font-size: 8px; }
+            td, th { word-wrap: break-word; overflow-wrap: break-word; }
             td { padding: 3px 4px; border: 0.5px solid #e2e8f0; vertical-align: top; }
             tr:nth-child(even) td { background: #f8fafc; }
             .resumen { width: 55%; }

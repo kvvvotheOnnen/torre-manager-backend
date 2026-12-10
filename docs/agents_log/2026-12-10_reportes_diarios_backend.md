@@ -44,6 +44,17 @@ Se creó la rama `feature/koke/reportes/2026-12-10` a partir de la rama de Marti
 - Se agregó un test que genera un reporte, crea una nueva multa y regenera con `forzar=true`; verifica que siga existiendo una sola fila y que el resumen tenga 2 multas.
 - Verificación: `ReportesDiariosTest` con 4 pruebas aprobadas y Pint OK.
 
+## Ajuste posterior: informe legible para administración
+
+- Se eliminó el JSON crudo del PDF; el problema no era SQL, sino el volcado de `historial_cambios_unidad_residente.datos`.
+- El agregador ahora entrega un campo `detalle` legible para `mover` y `liberar`, sin RUT, IDs ni claves técnicas.
+- Estados, tipos de vínculo y períodos se traducen a español.
+- La tabla de cambios usa `table-layout: fixed`, anchos por columna y `word-wrap`.
+- La sección de votaciones muestra solo participación (votante y unidades), sin la opción elegida.
+- El PDF incorpora un resumen narrativo además del resumen numérico.
+- Test de regresión con extracción de texto del PDF: verifica que no aparezcan `unidad_principal_id`, `vinculo_origen_id`, RUT ni la opción de voto.
+- Verificación: `ReportesDiariosTest` con 4 pruebas y 50 aserciones.
+
 ## Pendientes
 
 - Crear el bucket privado y las credenciales `REPORTES_AWS_*` en producción.
