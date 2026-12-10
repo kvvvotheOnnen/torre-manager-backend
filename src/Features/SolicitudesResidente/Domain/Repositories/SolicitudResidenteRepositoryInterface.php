@@ -2,6 +2,8 @@
 
 namespace Features\SolicitudesResidente\Domain\Repositories;
 
+use Features\Acceso\Domain\Entities\TipoVinculo;
+use Features\SolicitudesResidente\Domain\Entities\OrigenSolicitud;
 use Features\SolicitudesResidente\Domain\Entities\SolicitudResidente;
 
 interface SolicitudResidenteRepositoryInterface
@@ -18,6 +20,21 @@ interface SolicitudResidenteRepositoryInterface
 
     /** @return SolicitudResidente[] */
     public function listarPorUsuario(string $usuarioId): array;
+
+    /** Indica si el usuario ya tiene una solicitud pendiente para la unidad. */
+    public function existePendiente(string $usuarioId, string $unidadPrincipalId): bool;
+
+    /**
+     * Crea una solicitud cuyo principal es un usuario ya registrado.
+     * Devuelve el ID de la solicitud.
+     */
+    public function crearParaUsuarioExistente(
+        string $usuarioId,
+        string $proyectoId,
+        string $unidadPrincipalId,
+        TipoVinculo $tipo,
+        OrigenSolicitud $origen,
+    ): string;
 
     public function transferirMascotasAUnidad(string $id, string $unidadPrincipalId): void;
 

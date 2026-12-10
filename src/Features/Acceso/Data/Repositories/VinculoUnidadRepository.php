@@ -181,6 +181,59 @@ final class VinculoUnidadRepository implements VinculoUnidadRepositoryInterface
             ->exists();
     }
 
+    public function esPropietarioDeAlgunaUnidad(string $usuarioId): bool
+    {
+        return UnidadUsuario::query()
+            ->where('usuario_id', $usuarioId)
+            ->where('tipo_vinculo', TipoVinculo::Propietario->value)
+            ->where('es_actual', true)
+            ->exists();
+    }
+
+    public function estaDisponiblePara(string $unidadPrincipalId, TipoVinculo $tipo): bool
+    {
+        $consulta = $this->consultaUnidadesDisponibles($tipo);
+
+        return $consulta !== null && $consulta->whereKey($unidadPrincipalId)->exists();
+    }
+
+    public function idsUnidadesDisponibles(string $proyectoId, TipoVinculo $tipo): array
+    {
+        $consulta = $this->consultaUnidadesDisponibles($tipo);
+
+        if ($consulta === null) {
+            return [];
+        }
+
+        return $consulta
+            ->whereHas('agrupacion', fn ($q) => $q->where('proyecto_id', $proyectoId))
+            ->pluck('id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+    }
+
+    /**
+     * Regla única de disponibilidad para solicitar una unidad.
+     * Devuelve null para tipos de vínculo que no se pueden solicitar (fail-safe).
+     */
+    private function consultaUnidadesDisponibles(TipoVinculo $tipo)
+    {
+        $tiposQueOcupan = match ($tipo) {
+            TipoVinculo::Propietario => [TipoVinculo::Propietario->value],
+            TipoVinculo::Arrendatario => $this->tiposOcupacion(),
+            default => null,
+        };
+
+        if ($tiposQueOcupan === null) {
+            return null;
+        }
+
+        return UnidadPrincipal::query()->whereDoesntHave(
+            'vinculos',
+            fn ($q) => $q->where('es_actual', true)->whereIn('tipo_vinculo', $tiposQueOcupan),
+        );
+    }
+
     public function tieneVinculosActivos(string $usuarioId): bool
     {
         return UnidadUsuario::query()

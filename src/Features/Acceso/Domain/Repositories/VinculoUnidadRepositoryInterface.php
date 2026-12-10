@@ -50,6 +50,24 @@ interface VinculoUnidadRepositoryInterface
 
     public function esOcupanteActual(string $unidadPrincipalId, string $usuarioId): bool;
 
+    /** Indica si el usuario es propietario actual de al menos una unidad. */
+    public function esPropietarioDeAlgunaUnidad(string $usuarioId): bool;
+
+    /**
+     * Indica si la unidad puede solicitarse con el tipo de vínculo indicado:
+     * propietario → sin propietario actual; arrendatario → sin ocupación actual.
+     * Cualquier otro tipo se considera no disponible.
+     */
+    public function estaDisponiblePara(string $unidadPrincipalId, TipoVinculo $tipo): bool;
+
+    /**
+     * IDs de las unidades del proyecto disponibles para el tipo de vínculo,
+     * con el mismo criterio que estaDisponiblePara().
+     *
+     * @return string[]
+     */
+    public function idsUnidadesDisponibles(string $proyectoId, TipoVinculo $tipo): array;
+
     /** Indica si el usuario tiene algún vínculo actual con una unidad. */
     public function tieneVinculosActivos(string $usuarioId): bool;
 

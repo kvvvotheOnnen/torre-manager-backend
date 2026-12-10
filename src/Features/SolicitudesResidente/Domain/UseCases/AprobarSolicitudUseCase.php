@@ -5,8 +5,10 @@ namespace Features\SolicitudesResidente\Domain\UseCases;
 use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Acceso\Domain\Exceptions\ResidenteYaVinculadoException;
 use Features\Acceso\Domain\Exceptions\SeparacionRolesException;
+use Features\Acceso\Domain\Services\DisponibilidadUnidad;
 use Features\Acceso\Domain\UseCases\AsignarVinculoUnidadUseCase;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
+use Features\SolicitudesResidente\Domain\Entities\OrigenSolicitud;
 use Features\SolicitudesResidente\Domain\Entities\SolicitudResidente;
 use Features\SolicitudesResidente\Domain\Events\SolicitudAprobada;
 use Features\SolicitudesResidente\Domain\Exceptions\SolicitudInvalidaException;
@@ -20,6 +22,7 @@ final class AprobarSolicitudUseCase
     public function __construct(
         private readonly SolicitudResidenteRepositoryInterface $solicitudes,
         private readonly AsignarVinculoUnidadUseCase $asignarVinculo,
+        private readonly DisponibilidadUnidad $disponibilidad,
     ) {}
 
     public function execute(string $solicitudId, string $decididoPorId): SolicitudResidente
@@ -54,6 +57,18 @@ final class AprobarSolicitudUseCase
             )) {
                 throw SolicitudInvalidaException::porque(
                     'El tipo de vínculo de la persona principal no es válido.',
+                );
+            }
+
+            // Una solicitud de unidad adicional solo se pidió sobre una unidad
+            // disponible: si entremedio se ocupó, no se reemplaza a nadie.
+            if ($solicitud->origen() === OrigenSolicitud::Propietario
+                && ! $this->disponibilidad->estaDisponible(
+                    $solicitud->unidadPrincipalId(),
+                    $principal->tipoVinculo(),
+                )) {
+                throw SolicitudInvalidaException::porque(
+                    'La unidad fue ocupada por otra persona. Libérala antes de aprobar esta solicitud.',
                 );
             }
 

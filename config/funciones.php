@@ -36,6 +36,15 @@ return [
             'ruta' => '/residente/mi-informacion',
         ],
         [
+            'id' => 'solicitar_unidad',
+            'titulo' => 'Solicitar otra unidad',
+            'descripcion' => 'Solicita una unidad disponible como propietario o arrendatario.',
+            'icono' => 'add_home',
+            'capacidades' => ['unidades.solicitar_adicional'],
+            'ambito' => 'propio',
+            'ruta' => '/residente/solicitar-unidad',
+        ],
+        [
             'id' => 'asistente_residente',
             'titulo' => 'Asistente IA',
             'descripcion' => 'Consultas sobre el reglamento y la infraestructura del edificio.',

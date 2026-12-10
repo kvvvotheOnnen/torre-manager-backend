@@ -21,6 +21,11 @@ final class VinculoUnidadService
         return $this->vinculos->esOcupanteActual($unidadPrincipalId, $usuarioId);
     }
 
+    public function esPropietarioDeAlgunaUnidad(string $usuarioId): bool
+    {
+        return $this->vinculos->esPropietarioDeAlgunaUnidad($usuarioId);
+    }
+
     public function propietarioActual(string $unidadPrincipalId): ?VinculoUnidad
     {
         return $this->vinculos->propietarioActual($unidadPrincipalId);

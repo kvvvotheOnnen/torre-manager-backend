@@ -76,6 +76,7 @@ return [
         ],
 
         'propietario' => [
+            'unidades.solicitar_adicional',
             'control_acceso.mis_visitas',
             'alertas.leer',
             'reservas.solicitar',
