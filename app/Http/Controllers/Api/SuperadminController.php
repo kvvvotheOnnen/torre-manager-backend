@@ -8,7 +8,9 @@ use App\Http\Requests\Superadmin\CrearAdministradorRequest;
 use App\Http\Requests\Superadmin\CrearProyectoRequest;
 use App\Http\Requests\Superadmin\GuardarPasoProyectoBorradorRequest;
 use App\Http\Requests\Superadmin\IniciarProyectoBorradorRequest;
+use Features\Acceso\Domain\Entities\VinculoUnidad;
 use Features\Acceso\Domain\Services\AccesoProyectoService;
+use Features\Acceso\Domain\UseCases\ListarVinculosUsuarioUseCase;
 use Features\Dashboard\Domain\Entities\ModuloSistema;
 use Features\Superadmin\Domain\Entities\Administrador;
 use Features\Superadmin\Domain\Entities\InstalacionExtra;
@@ -45,6 +47,7 @@ final class SuperadminController extends Controller
         private readonly GuardarPasoProyectoUseCase $guardarPasoProyectoUseCase,
         private readonly DescartarProyectoBorradorUseCase $descartarProyectoBorradorUseCase,
         private readonly AccesoProyectoService $accesoProyecto,
+        private readonly ListarVinculosUsuarioUseCase $listarVinculosUsuarioUseCase,
     ) {}
 
     public function proyectos(): JsonResponse
@@ -197,10 +200,35 @@ final class SuperadminController extends Controller
                 fn (ProyectoDetalle $proyecto) => [
                     ...$this->serializarProyectoDetalle($proyecto),
                     'rol' => $this->accesoProyecto->rolEn($usuarioId, $proyecto->id())?->value,
+                    'unidades' => $this->unidadesActualesEn($usuarioId, $proyecto->id()),
                 ],
                 $proyectos,
             ),
         ]);
+    }
+
+    /**
+     * Unidades con vínculo vigente del usuario en el proyecto, para que el
+     * selector de proyecto muestre a qué unidades corresponde cada uno.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function unidadesActualesEn(string $usuarioId, string $proyectoId): array
+    {
+        $vinculos = array_filter(
+            $this->listarVinculosUsuarioUseCase->execute($usuarioId, $proyectoId),
+            static fn (VinculoUnidad $vinculo) => $vinculo->esActual(),
+        );
+
+        return array_values(array_map(
+            static fn (VinculoUnidad $vinculo) => [
+                'unidad_principal_id' => $vinculo->unidadPrincipalId(),
+                'unidad' => $vinculo->unidadIdentificador(),
+                'agrupacion' => $vinculo->agrupacionNombre(),
+                'tipo_vinculo' => $vinculo->tipo()->value,
+            ],
+            $vinculos,
+        ));
     }
 
     public function administradores(): JsonResponse
