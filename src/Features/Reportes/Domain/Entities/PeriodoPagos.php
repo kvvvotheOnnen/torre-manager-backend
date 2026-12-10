@@ -7,15 +7,19 @@ use DateTimeZone;
 use Features\Reportes\Domain\Exceptions\PeriodoReporteInvalidoException;
 
 /**
- * Período mensual de gasto común definido por un día de corte.
+ * Rango de fechas de un reporte de pagos de gasto común, en hora local.
  *
- * El período de un mes M empieza el día de corte del mes anterior a las
- * 00:00 y termina justo antes del día de corte de M (fin exclusivo), en la
- * zona horaria del recinto. Con corte 27, enero 2027 = 27/12/2026 00:00 a
- * 27/01/2027 00:00 (es decir, del 27/12 al 26/01).
+ * - Mensual: el período de un mes M empieza el día de corte del mes anterior
+ *   a las 00:00 y termina justo antes del día de corte de M (fin exclusivo).
+ *   Con corte 27, enero 2027 = 27/12/2026 al 26/01/2027.
+ * - Diario: un día calendario, de 00:00 a 00:00 del día siguiente.
  */
 final class PeriodoPagos
 {
+    public const MENSUAL = 'mensual';
+
+    public const DIARIO = 'diario';
+
     private const MESES = [
         1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
         5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
@@ -23,13 +27,15 @@ final class PeriodoPagos
     ];
 
     private function __construct(
-        private readonly int $anio,
-        private readonly int $mes,
-        private readonly int $diaCorte,
-        private readonly DateTimeZone $zona,
+        private readonly string $tipo,
+        private readonly string $clave,
+        private readonly DateTimeImmutable $inicio,
+        private readonly DateTimeImmutable $fin,
+        private readonly string $etiqueta,
+        private readonly ?int $diaCorte,
     ) {}
 
-    public static function desde(string $periodo, int $diaCorte, string $zona): self
+    public static function mensual(string $periodo, int $diaCorte, string $zona): self
     {
         if (preg_match('/^(\d{4})-(\d{2})$/', $periodo, $partes) !== 1) {
             throw PeriodoReporteInvalidoException::porFormato($periodo);
@@ -46,47 +52,90 @@ final class PeriodoPagos
             throw PeriodoReporteInvalidoException::porDiaCorte($diaCorte);
         }
 
-        return new self($anio, $mes, $diaCorte, new DateTimeZone($zona));
+        $fin = new DateTimeImmutable(
+            sprintf('%04d-%02d-%02d 00:00:00', $anio, $mes, $diaCorte),
+            new DateTimeZone($zona),
+        );
+
+        return new self(
+            tipo: self::MENSUAL,
+            clave: sprintf('%04d-%02d', $anio, $mes),
+            inicio: $fin->modify('-1 month'),
+            fin: $fin,
+            etiqueta: self::MESES[$mes].' '.$anio,
+            diaCorte: $diaCorte,
+        );
     }
 
+    public static function diario(string $fecha, string $zona): self
+    {
+        $inicio = DateTimeImmutable::createFromFormat('!Y-m-d', $fecha, new DateTimeZone($zona));
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) !== 1
+            || $inicio === false
+            || $inicio->format('Y-m-d') !== $fecha) {
+            throw PeriodoReporteInvalidoException::porFecha($fecha);
+        }
+
+        return new self(
+            tipo: self::DIARIO,
+            clave: $fecha,
+            inicio: $inicio,
+            fin: $inicio->modify('+1 day'),
+            etiqueta: $inicio->format('d/m/Y'),
+            diaCorte: null,
+        );
+    }
+
+    public function tipo(): string
+    {
+        return $this->tipo;
+    }
+
+    public function esMensual(): bool
+    {
+        return $this->tipo === self::MENSUAL;
+    }
+
+    /** `AAAA-MM` en el mensual, `AAAA-MM-DD` en el diario. */
     public function clave(): string
     {
-        return sprintf('%04d-%02d', $this->anio, $this->mes);
+        return $this->clave;
     }
 
     /** Inicio del período (inclusive), en hora local. */
     public function inicio(): DateTimeImmutable
     {
-        return $this->fin()->modify('-1 month');
+        return $this->inicio;
     }
 
     /** Fin del período (exclusivo), en hora local. */
     public function fin(): DateTimeImmutable
     {
-        return new DateTimeImmutable(
-            sprintf('%04d-%02d-%02d 00:00:00', $this->anio, $this->mes, $this->diaCorte),
-            $this->zona,
-        );
+        return $this->fin;
     }
 
     /** Último día incluido en el período. */
     public function ultimoDia(): DateTimeImmutable
     {
-        return $this->fin()->modify('-1 day');
+        return $this->fin->modify('-1 day');
     }
 
-    public function diaCorte(): int
+    /** Día de corte del mensual; null en el diario. */
+    public function diaCorte(): ?int
     {
         return $this->diaCorte;
     }
 
     public function etiqueta(): string
     {
-        return self::MESES[$this->mes].' '.$this->anio;
+        return $this->etiqueta;
     }
 
     public function rangoLegible(): string
     {
-        return $this->inicio()->format('d/m/Y').' al '.$this->ultimoDia()->format('d/m/Y');
+        return $this->esMensual()
+            ? $this->inicio->format('d/m/Y').' al '.$this->ultimoDia()->format('d/m/Y')
+            : $this->inicio->format('d/m/Y');
     }
 }

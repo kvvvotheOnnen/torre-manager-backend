@@ -33,3 +33,9 @@ Schedule::command('reportes:generar-diario')
     ->dailyAt('00:10')
     ->timezone('America/Santiago')
     ->withoutOverlapping();
+
+// Pagos de gastos comunes: diario de ayer y, el día de corte, el mensual.
+Schedule::command('reportes:generar-pagos-gastos-comunes')
+    ->dailyAt('00:20')
+    ->timezone('America/Santiago')
+    ->withoutOverlapping();

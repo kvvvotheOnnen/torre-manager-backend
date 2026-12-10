@@ -33,7 +33,7 @@ class ReportePagosGastoComunTest extends TestCase
 
     public function test_periodo_de_enero_con_corte_27_va_del_27_dic_al_26_ene(): void
     {
-        $periodo = PeriodoPagos::desde('2027-01', 27, self::ZONA);
+        $periodo = PeriodoPagos::mensual('2027-01', 27, self::ZONA);
 
         $this->assertSame('2026-12-27 00:00', $periodo->inicio()->format('Y-m-d H:i'));
         $this->assertSame('2027-01-27 00:00', $periodo->fin()->format('Y-m-d H:i'));
@@ -44,13 +44,13 @@ class ReportePagosGastoComunTest extends TestCase
     public function test_periodo_rechaza_formato_o_dia_de_corte_invalido(): void
     {
         $this->expectException(PeriodoReporteInvalidoException::class);
-        PeriodoPagos::desde('2027-13', 27, self::ZONA);
+        PeriodoPagos::mensual('2027-13', 27, self::ZONA);
     }
 
     public function test_dia_de_corte_fuera_de_rango_es_invalido(): void
     {
         $this->expectException(PeriodoReporteInvalidoException::class);
-        PeriodoPagos::desde('2027-01', 31, self::ZONA);
+        PeriodoPagos::mensual('2027-01', 31, self::ZONA);
     }
 
     public function test_incluye_solo_pagos_aprobados_de_la_ventana_ordenados_del_mas_antiguo(): void

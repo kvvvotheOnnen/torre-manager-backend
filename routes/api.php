@@ -147,6 +147,10 @@ Route::middleware(['auth:sanctum', 'puede:reportes.ver_diario'])->prefix('admin/
 Route::middleware(['auth:sanctum', 'puede:reportes.gastos_comunes', 'modulo:gastos_comunes'])->prefix('admin/reportes/gastos-comunes')->group(function (): void {
     Route::get('{periodo}/pdf', [ReportePagosGastoComunController::class, 'pdf'])
         ->where('periodo', '[0-9]{4}-(0[1-9]|1[0-2])');
+    Route::get('guardados', [ReportePagosGastoComunController::class, 'guardados']);
+    Route::get('guardados/{tipo}/{clave}/descargar', [ReportePagosGastoComunController::class, 'descargarGuardado'])
+        ->where('tipo', 'diario|mensual')
+        ->where('clave', '[0-9]{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?');
 });
 
 Route::middleware(['auth:sanctum', 'puede:reportes.generar'])->prefix('admin/reportes-diarios')->group(function (): void {

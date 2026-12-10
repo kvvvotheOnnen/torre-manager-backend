@@ -6,11 +6,12 @@ use Features\GastosComunes\Domain\Repositories\GastosComunesRepositoryInterface;
 use Features\Reportes\Domain\Contracts\ConsultaPagosGastoComunInterface;
 use Features\Reportes\Domain\Entities\PeriodoPagos;
 use Features\Reportes\Domain\Entities\ReportePagosGastoComun;
+use Features\Reportes\Domain\Exceptions\PeriodoReporteInvalidoException;
 use RuntimeException;
 
 /**
- * Reúne los pagos aprobados de gasto común de un período mensual, usando el
- * día de corte configurado para el proyecto.
+ * Reúne los pagos aprobados de gasto común de un período (mensual según el
+ * día de corte del proyecto, o diario).
  */
 final class ConsultarPagosGastoComunUseCase
 {
@@ -19,13 +20,33 @@ final class ConsultarPagosGastoComunUseCase
         private readonly GastosComunesRepositoryInterface $gastosComunes,
     ) {}
 
+    /** Período mensual `AAAA-MM`. */
     public function execute(string $proyectoId, string $periodo, string $zona): ReportePagosGastoComun
+    {
+        return $this->consultar(
+            $proyectoId,
+            $this->rango($proyectoId, PeriodoPagos::MENSUAL, $periodo, $zona),
+        );
+    }
+
+    /** Arma el rango: en el mensual usa el día de corte del proyecto. */
+    public function rango(string $proyectoId, string $tipo, string $clave, string $zona): PeriodoPagos
+    {
+        return match ($tipo) {
+            PeriodoPagos::MENSUAL => PeriodoPagos::mensual(
+                $clave,
+                $this->gastosComunes->obtenerConfiguracion($proyectoId)->diaCorte(),
+                $zona,
+            ),
+            PeriodoPagos::DIARIO => PeriodoPagos::diario($clave, $zona),
+            default => throw PeriodoReporteInvalidoException::porTipo($tipo),
+        };
+    }
+
+    public function consultar(string $proyectoId, PeriodoPagos $rango): ReportePagosGastoComun
     {
         $nombre = $this->consulta->nombreProyecto($proyectoId)
             ?? throw new RuntimeException('El proyecto no existe.');
-
-        $diaCorte = $this->gastosComunes->obtenerConfiguracion($proyectoId)->diaCorte();
-        $rango = PeriodoPagos::desde($periodo, $diaCorte, $zona);
 
         return new ReportePagosGastoComun(
             proyectoNombre: $nombre,

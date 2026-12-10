@@ -39,9 +39,13 @@ final class ReportePagosGastoComunPdfDompdf implements GeneradorPdfPagosGastoCom
             .'.totales td { background: #e2e8f0; font-weight: bold; }'
             .'</style></head><body>'
             .'<h1>Pagos de gastos comunes</h1>'
-            .'<p class="subtitulo">'.e($reporte->proyectoNombre()).' · Período '.e($periodo->etiqueta())
-            .' (del '.e($periodo->rangoLegible()).')</p>'
-            .'<p class="meta">Corte el día '.$periodo->diaCorte().' de cada mes · '
+            .'<p class="subtitulo">'.e($reporte->proyectoNombre()).' · '
+            .($periodo->esMensual()
+                ? 'Período '.e($periodo->etiqueta()).' (del '.e($periodo->rangoLegible()).')'
+                : 'Pagos del '.e($periodo->rangoLegible()))
+            .'</p>'
+            .'<p class="meta">'
+            .($periodo->esMensual() ? 'Corte el día '.$periodo->diaCorte().' de cada mes · ' : 'Reporte diario · ')
             .$cantidad.' '.($cantidad === 1 ? 'pago' : 'pagos')
             .' · Generado por Torre Manager el '.e($ahora->format('d/m/Y H:i')).'</p>'
             .$this->tablaPagos($reporte)
