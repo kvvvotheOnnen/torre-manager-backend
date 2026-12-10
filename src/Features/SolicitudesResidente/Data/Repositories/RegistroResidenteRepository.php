@@ -7,6 +7,7 @@ use App\Models\SolicitudResidente as SolicitudResidenteModel;
 use App\Models\User;
 use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Auth\Domain\Entities\Rol;
+use Features\Dashboard\Domain\Entities\ModuloGeneral;
 use Features\SolicitudesResidente\Domain\Entities\DatosRegistroResidente;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
 use Features\SolicitudesResidente\Domain\Entities\MascotaRegistro;
@@ -59,6 +60,21 @@ final class RegistroResidenteRepository implements RegistroResidenteRepositoryIn
             ->whereKey($proyectoId)
             ->where('estado', EstadoProyecto::Completo->value)
             ->exists();
+    }
+
+    public function moduloSolicitudesHabilitado(string $proyectoId): bool
+    {
+        $proyecto = Proyecto::query()->find($proyectoId);
+
+        if ($proyecto === null) {
+            return false;
+        }
+
+        return ! in_array(
+            ModuloGeneral::SolicitudesResidente->value,
+            array_map('strval', $proyecto->modulos_deshabilitados ?? []),
+            true,
+        );
     }
 
     public function unidadPerteneceAProyecto(string $unidadPrincipalId, string $proyectoId): bool

@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\ReservasController;
 use App\Http\Controllers\Api\ResidenteController;
 use App\Http\Controllers\Api\ServiciosController;
 use App\Http\Controllers\Api\SolicitudResidenteController;
+use App\Http\Controllers\Api\SolicitudUnidadController;
 use App\Http\Controllers\Api\SuperadminController;
 use App\Http\Controllers\Api\VinculoUnidadController;
 use App\Http\Controllers\Api\VotacionesController;
@@ -57,6 +58,15 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     Route::get('mis-vinculos', [VinculoUnidadController::class, 'misVinculos']);
     Route::get('mis-unidades', [VinculoUnidadController::class, 'misUnidades']);
     Route::get('dashboard/funciones', FuncionesDashboardController::class);
+});
+
+// Solicitud de unidad adicional: sin X-Proyecto-Id, porque el proyecto destino
+// puede ser uno donde el propietario aún no es miembro. La autorización
+// (ser propietario vigente) se valida en los casos de uso.
+Route::middleware(['auth:sanctum', 'throttle:30,1'])->prefix('solicitudes-unidad')->group(function (): void {
+    Route::get('proyectos', [SolicitudUnidadController::class, 'proyectos']);
+    Route::get('proyectos/{proyecto}/unidades', [SolicitudUnidadController::class, 'unidades'])->whereNumber('proyecto');
+    Route::post('/', [SolicitudUnidadController::class, 'store'])->middleware('throttle:10,1');
 });
 
 Route::middleware(['auth:sanctum', 'role.proyecto:administrador,superadmin,propietario,residente,conserje'])->group(function (): void {

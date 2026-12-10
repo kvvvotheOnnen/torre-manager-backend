@@ -109,6 +109,30 @@ final class MembresiaProyectoRepository implements MembresiaProyectoRepositoryIn
             ->exists();
     }
 
+    public function desactivarSiSinVinculos(string $proyectoId, string $usuarioId): bool
+    {
+        if ($this->tieneUnidadActualEnProyecto($usuarioId, $proyectoId)) {
+            return false;
+        }
+
+        $rolesOcupacion = [Rol::Residente->value, Rol::Propietario->value];
+
+        $membresias = ProyectoUsuario::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('usuario_id', $usuarioId)
+            ->where('estado', 'activo')
+            ->whereIn('rol', $rolesOcupacion)
+            ->update(['estado' => 'inactivo', 'updated_at' => now()]);
+
+        $legado = User::query()
+            ->whereKey($usuarioId)
+            ->where('proyecto_id', $proyectoId)
+            ->whereIn('rol', $rolesOcupacion)
+            ->update(['proyecto_id' => null]);
+
+        return $membresias > 0 || $legado > 0;
+    }
+
     public function tieneMembresiaActivaConRoles(string $usuarioId, array $roles): bool
     {
         $valores = array_map(static fn (Rol $rol) => $rol->value, $roles);

@@ -7,6 +7,7 @@ use App\Models\Proyecto;
 use App\Models\ProyectoUsuario;
 use App\Models\UnidadPrincipal;
 use App\Models\User;
+use Features\Acceso\Domain\Services\AccesoProyectoService;
 use Features\Auth\Domain\Entities\Rol;
 use Features\Dashboard\Domain\Entities\ModuloGeneral;
 use Features\Dashboard\Domain\Entities\ModuloSistema;
@@ -27,6 +28,10 @@ use InvalidArgumentException;
 
 final class SuperadminRepository implements SuperadminRepositoryInterface
 {
+    public function __construct(
+        private readonly AccesoProyectoService $accesoProyecto,
+    ) {}
+
     public function listarProyectosConConteos(): array
     {
         return Proyecto::query()
@@ -610,24 +615,15 @@ final class SuperadminRepository implements SuperadminRepositoryInterface
                 ->orderBy('proyectos.nombre')
                 ->get();
         } else {
-            $proyectos = $usuario->proyectos()
+            // Membresía, proyecto legado y unidades con vínculo actual: la
+            // misma fuente que usa la autorización, para que el selector
+            // liste exactamente los proyectos a los que el usuario accede.
+            $proyectos = Proyecto::query()
+                ->whereKey($this->accesoProyecto->proyectosIdsDe($usuarioId))
                 ->where('proyectos.estado', EstadoProyecto::Completo->value)
                 ->with('instalacionesExtra', 'administradores')
                 ->orderBy('proyectos.nombre')
                 ->get();
-
-            if ($usuario->proyecto_id !== null && ! $proyectos->contains('id', $usuario->proyecto_id)) {
-                $proyectoLegado = Proyecto::query()
-                    ->whereKey($usuario->proyecto_id)
-                    ->where('estado', EstadoProyecto::Completo->value)
-                    ->with('instalacionesExtra', 'administradores')
-                    ->first();
-
-                if ($proyectoLegado !== null) {
-                    $proyectos->push($proyectoLegado);
-                    $proyectos = $proyectos->sortBy('nombre')->values();
-                }
-            }
         }
 
         return $proyectos->map(fn (Proyecto $proyecto) => $this->toProyectoDetalle($proyecto))->all();

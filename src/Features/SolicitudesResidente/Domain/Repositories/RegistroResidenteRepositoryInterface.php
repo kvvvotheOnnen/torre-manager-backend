@@ -16,6 +16,9 @@ interface RegistroResidenteRepositoryInterface
 
     public function proyectoDisponible(string $proyectoId): bool;
 
+    /** Indica si el proyecto tiene habilitado el módulo que recibe solicitudes. */
+    public function moduloSolicitudesHabilitado(string $proyectoId): bool;
+
     public function unidadPerteneceAProyecto(string $unidadPrincipalId, string $proyectoId): bool;
 
     public function existeEmail(string $email): bool;

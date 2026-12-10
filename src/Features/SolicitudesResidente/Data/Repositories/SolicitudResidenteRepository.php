@@ -6,6 +6,7 @@ use App\Models\SolicitudResidente as SolicitudResidenteModel;
 use App\Models\SolicitudResidenteMascota as MascotaModel;
 use App\Models\SolicitudResidentePersona as PersonaModel;
 use App\Models\UnidadAccesoria;
+use App\Models\User;
 use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\SolicitudesResidente\Domain\Entities\EspecieMascota;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
@@ -68,6 +69,52 @@ final class SolicitudResidenteRepository implements SolicitudResidenteRepository
             ->get()
             ->map(fn (SolicitudResidenteModel $solicitud) => $this->toEntity($solicitud))
             ->all();
+    }
+
+    public function existePendiente(string $usuarioId, string $unidadPrincipalId): bool
+    {
+        return SolicitudResidenteModel::query()
+            ->where('unidad_principal_id', $unidadPrincipalId)
+            ->where('estado', EstadoSolicitud::Pendiente->value)
+            ->whereHas('personas', fn ($query) => $query
+                ->where('usuario_id', $usuarioId)
+                ->where('es_principal', true))
+            ->exists();
+    }
+
+    public function crearParaUsuarioExistente(
+        string $usuarioId,
+        string $proyectoId,
+        string $unidadPrincipalId,
+        TipoVinculo $tipo,
+        OrigenSolicitud $origen,
+    ): string {
+        return DB::transaction(function () use ($usuarioId, $proyectoId, $unidadPrincipalId, $tipo, $origen): string {
+            $usuario = User::query()->findOrFail($usuarioId);
+
+            $solicitud = SolicitudResidenteModel::query()->create([
+                'proyecto_id' => $proyectoId,
+                'unidad_principal_id' => $unidadPrincipalId,
+                'tipo_solicitud' => $tipo->value,
+                'origen' => $origen->value,
+                'estado' => EstadoSolicitud::Pendiente->value,
+                'solicitado_por_id' => $usuario->getKey(),
+            ]);
+
+            $solicitud->personas()->create([
+                'usuario_id' => $usuario->getKey(),
+                'nombre' => (string) $usuario->nombre,
+                'rut' => (string) ($usuario->rut ?? ''),
+                'email' => (string) $usuario->email,
+                'telefono' => (string) ($usuario->telefono ?? ''),
+                'telefono_emergencia' => (string) ($usuario->telefono_emergencia ?? ''),
+                'nombre_emergencia' => (string) ($usuario->nombre_emergencia ?? ''),
+                'tipo_vinculo' => $tipo->value,
+                'es_principal' => true,
+            ]);
+
+            return (string) $solicitud->getKey();
+        });
     }
 
     public function transferirMascotasAUnidad(string $id, string $unidadPrincipalId): void

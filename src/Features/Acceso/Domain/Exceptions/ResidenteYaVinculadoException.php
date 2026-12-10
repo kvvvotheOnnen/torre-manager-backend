@@ -10,4 +10,9 @@ final class ResidenteYaVinculadoException extends RuntimeException
     {
         return new self('El residente ya tiene una unidad vinculada.');
     }
+
+    public static function porqueYaArrienda(): self
+    {
+        return new self('El residente ya arrienda otra unidad. Libérala antes de vincularlo.');
+    }
 }

@@ -238,10 +238,18 @@ final class CambioUnidadResidenteTest extends TestCase
         ]);
         $this->assertDatabaseHas('usuarios', ['id' => $residente->getKey()]);
         $this->assertDatabaseHas('usuarios', ['id' => $familiar->getKey()]);
-        $this->assertDatabaseHas('proyecto_usuario', [
+        // Sin vínculos vigentes en el proyecto, los ocupantes liberados pierden el acceso.
+        foreach ([$residente, $familiar] as $liberado) {
+            $this->assertDatabaseMissing('proyecto_usuario', [
+                'proyecto_id' => $proyecto->getKey(),
+                'usuario_id' => $liberado->getKey(),
+                'estado' => 'activo',
+            ]);
+        }
+        $this->assertDatabaseMissing('proyecto_usuario', [
             'proyecto_id' => $proyecto->getKey(),
-            'usuario_id' => $residente->getKey(),
-            'estado' => 'activo',
+            'usuario_id' => $propietario->getKey(),
+            'estado' => 'inactivo',
         ]);
         $this->assertDatabaseHas('unidades_principales', [
             'id' => $unidad->getKey(),

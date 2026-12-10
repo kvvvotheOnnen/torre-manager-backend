@@ -14,9 +14,19 @@ interface PaqueteriaRepositoryInterface
     public function obtenerPorId(string $paqueteId): ?Paquete;
 
     /**
+     * Todos los paquetes del proyecto (gestión: administrador, conserje).
+     *
      * @return Paquete[]
      */
-    public function listar(string $usuarioId, string $rol, ?string $proyectoId = null): array;
+    public function listarDelProyecto(string $proyectoId): array;
+
+    /**
+     * Paquetes de un residente en el proyecto: los de sus unidades con
+     * vínculo vigente y los dirigidos a él.
+     *
+     * @return Paquete[]
+     */
+    public function listarDelResidente(string $usuarioId, string $proyectoId): array;
 
     public function contarPendientes(string $proyectoId): int;
 
