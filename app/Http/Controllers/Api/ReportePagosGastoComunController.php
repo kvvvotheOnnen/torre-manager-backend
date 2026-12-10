@@ -6,22 +6,23 @@ use App\Http\Controllers\Controller;
 use Features\Reportes\Domain\Entities\PeriodoPagos;
 use Features\Reportes\Domain\Entities\ReportePagosGuardado;
 use Features\Reportes\Domain\Exceptions\PeriodoReporteInvalidoException;
+use Features\Reportes\Domain\Exceptions\ReportePagosNoEncontradoException;
 use Features\Reportes\Domain\UseCases\DescargarReportePagosGastoComunUseCase;
-use Features\Reportes\Domain\UseCases\ExportarPagosGastoComunPdfUseCase;
 use Features\Reportes\Domain\UseCases\ListarReportesPagosGastoComunUseCase;
+use Features\Reportes\Domain\UseCases\ObtenerReportePagosGastoComunUseCase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Exporta en PDF los pagos aprobados de gasto común de un período mensual,
- * definido por el día de corte del proyecto.
+ * PDF de pagos de gasto común: un mes cerrado se recupera desde el PDF
+ * guardado; el mes en curso se entrega como vista previa parcial.
  */
 final class ReportePagosGastoComunController extends Controller
 {
     public function __construct(
-        private readonly ExportarPagosGastoComunPdfUseCase $exportar,
+        private readonly ObtenerReportePagosGastoComunUseCase $obtener,
         private readonly ListarReportesPagosGastoComunUseCase $listar,
         private readonly DescargarReportePagosGastoComunUseCase $descargar,
     ) {}
@@ -87,13 +88,17 @@ final class ReportePagosGastoComunController extends Controller
         }
 
         try {
-            $pdf = $this->exportar->execute(
+            $resultado = $this->obtener->execute(
                 $proyectoId,
                 $periodo,
                 (string) config('reportes.zona', 'America/Santiago'),
+                $this->prefijo(),
+                now()->toDateTimeImmutable(),
             );
         } catch (PeriodoReporteInvalidoException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
+        } catch (ReportePagosNoEncontradoException) {
+            return response()->json(['message' => 'No existe un reporte guardado para este período.'], 404);
         } catch (\Throwable $exception) {
             Log::error('No se pudo generar el reporte de pagos de gasto común.', [
                 'proyecto_id' => $proyectoId,
@@ -104,9 +109,12 @@ final class ReportePagosGastoComunController extends Controller
             return response()->json(['message' => 'No se pudo generar el reporte.'], 500);
         }
 
-        return response($pdf, 200, [
+        $sufijo = $resultado['parcial'] ? '-parcial' : '';
+
+        return response($resultado['pdf'], 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="pagos-gastos-comunes-'.$periodo.'.pdf"',
+            'Content-Disposition' => 'attachment; filename="pagos-gastos-comunes-'.$periodo.$sufijo.'.pdf"',
+            'X-Reporte-Parcial' => $resultado['parcial'] ? '1' : '0',
         ]);
     }
 }

@@ -6,6 +6,7 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use Features\Reportes\Domain\Contracts\GeneradorPdfPagosGastoComunInterface;
 use Features\Reportes\Domain\Entities\FilaPagoGastoComun;
+use Features\Reportes\Domain\Entities\MetricasPagosGastoComun;
 use Features\Reportes\Domain\Entities\ReportePagosGastoComun;
 
 final class ReportePagosGastoComunPdfDompdf implements GeneradorPdfPagosGastoComunInterface
@@ -48,8 +49,47 @@ final class ReportePagosGastoComunPdfDompdf implements GeneradorPdfPagosGastoCom
             .($periodo->esMensual() ? 'Corte el día '.$periodo->diaCorte().' de cada mes · ' : 'Reporte diario · ')
             .$cantidad.' '.($cantidad === 1 ? 'pago' : 'pagos')
             .' · Generado por Torre Manager el '.e($ahora->format('d/m/Y H:i')).'</p>'
+            .($reporte->parcial()
+                ? '<div class="aviso-parcial">Vista previa parcial · período en curso, datos hasta '
+                    .e($reporte->datosHasta() ?? $ahora->format('d/m/Y H:i')).'. No es el reporte oficial del período.</div>'
+                : '')
+            .'<h2>Resumen</h2>'
+            .$this->tarjetasMetricas([
+                ['Total recaudado', self::clp($reporte->totalPagado()), $cantidad.' '.($cantidad === 1 ? 'pago' : 'pagos')],
+                ['Gasto común', self::clp($reporte->totalGastoComun()), 'Sin multas'],
+                ['Multas cobradas', self::clp($reporte->totalMultas()), 'Pagadas junto a la boleta'],
+            ])
+            .$this->seccionMetricas($reporte)
+            .'<h2>Detalle de pagos</h2>'
             .$this->tablaPagos($reporte)
             .'</body></html>';
+    }
+
+    private function seccionMetricas(ReportePagosGastoComun $reporte): string
+    {
+        $m = $reporte->metricas();
+        $base = $m->baseEsBoletas() ? 'unidades con boleta' : 'unidades del proyecto';
+
+        return '<h2>Métricas del período</h2>'
+            .$this->tarjetasMetricas([
+                ['Unidades consideradas', (string) $m->unidadesBase(), ucfirst($base)],
+                ['Unidades sin pago', (string) $m->unidadesSinPago(), MetricasPagosGastoComun::porcentaje($m->unidadesSinPago(), $m->unidadesBase()).'% de las '.$base],
+                ['Unidades multadas', (string) $m->unidadesMultadas(), 'Con multa vigente en el período'],
+            ])
+            .$this->barraComparativa(
+                'Unidades que pagaron vs. unidades sin pago',
+                $m->unidadesPagaron(),
+                'Pagaron',
+                $m->unidadesSinPago(),
+                'Sin pago',
+            )
+            .$this->barraComparativa(
+                'Unidades multadas: pagaron la multa vs. no la pagaron',
+                $m->multadasPagaron(),
+                'Pagaron la multa',
+                $m->multadasSinPagar(),
+                'No la pagaron',
+            );
     }
 
     private function tablaPagos(ReportePagosGastoComun $reporte): string

@@ -200,6 +200,36 @@ class ReportesGuardadosPagosGastoComunTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_comando_demo_guarda_un_pdf_de_prueba_sin_tocar_la_base(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        UnidadPrincipal::factory()->count(9)->for($unidad->agrupacion)->create();
+        $ruta = "reportes/{$proyecto->getKey()}/gastos-comunes/mensual/2026-10.pdf";
+
+        $this->artisan("reportes:demo-pagos-gastos-comunes {$proyecto->getKey()} 2026-10")->assertSuccessful();
+
+        Storage::disk('reportes')->assertExists($ruta);
+        $this->assertStringStartsWith('%PDF', (string) Storage::disk('reportes')->get($ruta));
+        $this->assertSame(0, PagoGastoComun::query()->count());
+        $this->assertSame(0, BoletaGastoComun::query()->count());
+
+        // Sin --force no reemplaza; con --force sí.
+        Storage::disk('reportes')->put($ruta, 'ANTERIOR');
+        $this->artisan("reportes:demo-pagos-gastos-comunes {$proyecto->getKey()} 2026-10")->assertFailed();
+        $this->assertSame('ANTERIOR', Storage::disk('reportes')->get($ruta));
+        $this->artisan("reportes:demo-pagos-gastos-comunes {$proyecto->getKey()} 2026-10 --force")->assertSuccessful();
+        $this->assertStringStartsWith('%PDF', (string) Storage::disk('reportes')->get($ruta));
+    }
+
+    public function test_comando_demo_no_corre_en_produccion(): void
+    {
+        [$proyecto] = $this->estructura();
+        $this->app['env'] = 'production';
+
+        $this->artisan("reportes:demo-pagos-gastos-comunes {$proyecto->getKey()} 2026-10")->assertFailed();
+        $this->assertSame([], Storage::disk('reportes')->allFiles());
+    }
+
     private function ahora(string $local): void
     {
         Carbon::setTestNow(Carbon::parse($local, self::ZONA));
