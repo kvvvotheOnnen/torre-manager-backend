@@ -81,10 +81,12 @@ use Features\Reportes\Data\Services\AgregadorReporteDiario;
 use Features\Reportes\Data\Services\ConsultaMovimientosCambioUnidad;
 use Features\Reportes\Data\Services\ConsultaMovimientosPaqueteria;
 use Features\Reportes\Data\Services\ConsultaMovimientosReservas;
+use Features\Reportes\Data\Services\ConsultaMovimientosSolicitudesResidente;
 use Features\Reportes\Data\Services\ConsultaPagosGastoComun;
 use Features\Reportes\Data\Services\HistorialCambioUnidadPdfDompdf;
 use Features\Reportes\Data\Services\HistorialPaqueteriaPdfDompdf;
 use Features\Reportes\Data\Services\HistorialQuinchoPdfDompdf;
+use Features\Reportes\Data\Services\HistorialSolicitudesResidentePdfDompdf;
 use Features\Reportes\Data\Services\ReportePagosGastoComunPdfDompdf;
 use Features\Reportes\Data\Services\ReportePdfDompdf;
 use Features\Reportes\Domain\Contracts\AgregadorReporteDiarioInterface;
@@ -92,10 +94,12 @@ use Features\Reportes\Domain\Contracts\AlmacenReportesInterface;
 use Features\Reportes\Domain\Contracts\ConsultaMovimientosCambioUnidadInterface;
 use Features\Reportes\Domain\Contracts\ConsultaMovimientosPaqueteriaInterface;
 use Features\Reportes\Domain\Contracts\ConsultaMovimientosReservasInterface;
+use Features\Reportes\Domain\Contracts\ConsultaMovimientosSolicitudesResidenteInterface;
 use Features\Reportes\Domain\Contracts\ConsultaPagosGastoComunInterface;
 use Features\Reportes\Domain\Contracts\GeneradorPdfHistorialCambioUnidadInterface;
 use Features\Reportes\Domain\Contracts\GeneradorPdfHistorialPaqueteriaInterface;
 use Features\Reportes\Domain\Contracts\GeneradorPdfHistorialQuinchoInterface;
+use Features\Reportes\Domain\Contracts\GeneradorPdfHistorialSolicitudesResidenteInterface;
 use Features\Reportes\Domain\Contracts\GeneradorPdfPagosGastoComunInterface;
 use Features\Reportes\Domain\Contracts\GeneradorPdfReporteInterface;
 use Features\Reportes\Domain\Repositories\ReporteDiarioRepositoryInterface;
@@ -205,6 +209,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(GeneradorPdfHistorialQuinchoInterface::class, HistorialQuinchoPdfDompdf::class);
         $this->app->bind(ConsultaMovimientosCambioUnidadInterface::class, ConsultaMovimientosCambioUnidad::class);
         $this->app->bind(GeneradorPdfHistorialCambioUnidadInterface::class, HistorialCambioUnidadPdfDompdf::class);
+        $this->app->bind(ConsultaMovimientosSolicitudesResidenteInterface::class, ConsultaMovimientosSolicitudesResidente::class);
+        $this->app->bind(GeneradorPdfHistorialSolicitudesResidenteInterface::class, HistorialSolicitudesResidentePdfDompdf::class);
         $this->app->bind(AlmacenReportesInterface::class, fn (): AlmacenReportesInterface => new AlmacenReportesDisco(
             (string) config('reportes.disco', 'reportes'),
         ));

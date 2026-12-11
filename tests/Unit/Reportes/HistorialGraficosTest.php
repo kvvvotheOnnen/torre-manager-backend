@@ -5,10 +5,12 @@ namespace Tests\Unit\Reportes;
 use Features\Reportes\Domain\Entities\MovimientoCambioUnidad;
 use Features\Reportes\Domain\Entities\MovimientoPaquete;
 use Features\Reportes\Domain\Entities\MovimientoReserva;
+use Features\Reportes\Domain\Entities\MovimientoSolicitudResidente;
 use Features\Reportes\Domain\Entities\PeriodoPagos;
 use Features\Reportes\Domain\Entities\ReporteHistorialCambioUnidad;
 use Features\Reportes\Domain\Entities\ReporteHistorialPaqueteria;
 use Features\Reportes\Domain\Entities\ReporteHistorialQuincho;
+use Features\Reportes\Domain\Entities\ReporteHistorialSolicitudesResidente;
 use PHPUnit\Framework\TestCase;
 
 /** Datos que alimentan los gráficos de los PDF de historial. */
@@ -98,6 +100,26 @@ class HistorialGraficosTest extends TestCase
         $this->assertSame([['Cambio de unidad', 2], ['Liberación', 1], ['Anexo', 1]], $reporte->cambiosPorTipo());
         $this->assertSame([['Torre A', 3], ['Torre B', 2]], $reporte->agrupacionesConMasCambios());
         $this->assertSame(['22-24', 1], $reporte->actividadEnElTiempo()[11]);
+    }
+
+    public function test_solicitudes_de_residente_cuentan_vinculos_origenes_y_tiempo_de_respuesta(): void
+    {
+        $periodo = PeriodoPagos::diario('2026-12-09', self::ZONA);
+        $recibida = static fn (string $vinculo, string $origen, int $personas): MovimientoSolicitudResidente => new MovimientoSolicitudResidente('recepcion', '2026-12-09 09:00', 'Persona', $personas, 0, $vinculo, $origen, 'Torre A · 101');
+        $reporte = new ReporteHistorialSolicitudesResidente('Proyecto', $periodo, [
+            $recibida('arrendatario', 'autoregistro', 2),
+            $recibida('arrendatario', 'conserje', 1),
+            $recibida('propietario', 'autoregistro', 3),
+            new MovimientoSolicitudResidente('aprobacion', '2026-12-09 10:00', 'Persona', 1, 0, 'propietario', 'autoregistro', 'Torre A · 101', horasRespuesta: 2.0),
+            new MovimientoSolicitudResidente('rechazo', '2026-12-09 11:00', 'Persona', 1, 0, 'residente', 'seeder', 'Torre A · 101', horasRespuesta: 6.0),
+        ], pendientesAlCierre: 4);
+
+        $this->assertSame(6, $reporte->personasRecibidas());
+        $this->assertSame(4, $reporte->pendientesAlCierre());
+        $this->assertSame(4.0, $reporte->tiempoRespuestaPromedioHoras());
+        $this->assertSame([['Arrendatario', 2], ['Propietario', 1]], $reporte->solicitudesPorVinculo());
+        $this->assertSame([['Autorregistro', 2], ['Conserje', 1]], $reporte->solicitudesPorOrigen());
+        $this->assertNull((new ReporteHistorialSolicitudesResidente('Proyecto', $periodo, []))->tiempoRespuestaPromedioHoras());
     }
 
     public function test_reporte_vacio_entrega_series_en_cero(): void

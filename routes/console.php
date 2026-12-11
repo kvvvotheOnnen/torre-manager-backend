@@ -57,3 +57,9 @@ Schedule::command('reportes:generar-historial-cambio-unidad')
     ->dailyAt('00:50')
     ->timezone('America/Santiago')
     ->withoutOverlapping();
+
+// Historial de solicitudes de residente: diario de ayer y, el día 1, el mes anterior.
+Schedule::command('reportes:generar-historial-solicitudes-residente')
+    ->dailyAt('01:00')
+    ->timezone('America/Santiago')
+    ->withoutOverlapping();
