@@ -67,6 +67,38 @@ final class PeriodoPagos
         );
     }
 
+    /**
+     * Mes calendario completo: del día 1 a las 00:00 al día 1 del mes
+     * siguiente (fin exclusivo). Lo usa el historial de paquetería.
+     */
+    public static function mesCalendario(string $periodo, string $zona): self
+    {
+        if (preg_match('/^(\d{4})-(\d{2})$/', $periodo, $partes) !== 1) {
+            throw PeriodoReporteInvalidoException::porFormato($periodo);
+        }
+
+        $anio = (int) $partes[1];
+        $mes = (int) $partes[2];
+
+        if ($mes < 1 || $mes > 12 || $anio < 2000) {
+            throw PeriodoReporteInvalidoException::porFormato($periodo);
+        }
+
+        $inicio = new DateTimeImmutable(
+            sprintf('%04d-%02d-01 00:00:00', $anio, $mes),
+            new DateTimeZone($zona),
+        );
+
+        return new self(
+            tipo: self::MENSUAL,
+            clave: sprintf('%04d-%02d', $anio, $mes),
+            inicio: $inicio,
+            fin: $inicio->modify('+1 month'),
+            etiqueta: self::MESES[$mes].' '.$anio,
+            diaCorte: null,
+        );
+    }
+
     public static function diario(string $fecha, string $zona): self
     {
         $inicio = DateTimeImmutable::createFromFormat('!Y-m-d', $fecha, new DateTimeZone($zona));

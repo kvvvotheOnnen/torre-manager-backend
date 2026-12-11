@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\EmpleadosController;
 use App\Http\Controllers\Api\FuncionesDashboardController;
 use App\Http\Controllers\Api\GastosComunesAdminController;
 use App\Http\Controllers\Api\GastosComunesResidenteController;
+use App\Http\Controllers\Api\HistorialPaqueteriaController;
 use App\Http\Controllers\Api\InfraestructuraController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\NotificacionesController;
@@ -158,6 +159,17 @@ Route::middleware(['auth:sanctum', 'puede:reportes.generar'])->prefix('admin/rep
         ->where('fecha', '[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
     Route::post('{fecha}/generar', [ReporteDiarioAdminController::class, 'generar'])
         ->where('fecha', '[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
+});
+
+Route::middleware(['auth:sanctum', 'puede:paqueteria.ver_historial'])->prefix('admin/paqueteria/historial')->group(function (): void {
+    Route::get('/', [HistorialPaqueteriaController::class, 'index']);
+    Route::get('vista-previa', [HistorialPaqueteriaController::class, 'vistaPrevia']);
+    Route::get('{tipo}/{clave}/descargar', [HistorialPaqueteriaController::class, 'descargar'])
+        ->where('tipo', 'diario|mensual')
+        ->where('clave', '[0-9]{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?');
+    Route::post('{tipo}/{clave}/recuperar', [HistorialPaqueteriaController::class, 'recuperar'])
+        ->where('tipo', 'diario|mensual')
+        ->where('clave', '[0-9]{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?');
 });
 
 Route::middleware(['auth:sanctum', 'puede:paqueteria.ver'])->group(function (): void {

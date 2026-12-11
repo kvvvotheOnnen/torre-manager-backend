@@ -59,7 +59,10 @@ return [
             'descripcion' => 'Avisos, registro y retiro de paquetes del recinto.',
             'icono' => 'package',
             'capacidades' => ['paqueteria.ver'],
-            'acciones' => ['gestionar' => 'paqueteria.gestionar'],
+            'acciones' => [
+                'gestionar' => 'paqueteria.gestionar',
+                'historial' => 'paqueteria.ver_historial',
+            ],
             'ambito' => 'proyecto',
             'ruta' => '/paqueteria',
             'requiere_modulo' => 'paqueteria',

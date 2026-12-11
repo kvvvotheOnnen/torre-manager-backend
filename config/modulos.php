@@ -22,6 +22,7 @@ return [
         'paqueteria' => [
             'paqueteria.ver',
             'paqueteria.gestionar',
+            'paqueteria.ver_historial',
         ],
         'servicios_recomendados' => [
             'servicios.ver',

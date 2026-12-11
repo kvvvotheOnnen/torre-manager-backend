@@ -39,3 +39,9 @@ Schedule::command('reportes:generar-pagos-gastos-comunes')
     ->dailyAt('00:20')
     ->timezone('America/Santiago')
     ->withoutOverlapping();
+
+// Historial de paquetería: diario de ayer y, el día 1, el mes anterior.
+Schedule::command('reportes:generar-historial-paqueteria')
+    ->dailyAt('00:30')
+    ->timezone('America/Santiago')
+    ->withoutOverlapping();

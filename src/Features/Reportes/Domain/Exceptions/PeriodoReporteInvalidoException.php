@@ -21,6 +21,11 @@ final class PeriodoReporteInvalidoException extends InvalidArgumentException
         return new self("El período {$periodo} aún no comienza.");
     }
 
+    public static function porNoCerrado(string $clave): self
+    {
+        return new self("El período {$clave} aún no termina; usa la vista previa para ver sus movimientos.");
+    }
+
     public static function porTipo(string $tipo): self
     {
         return new self("El tipo de reporte {$tipo} no existe.");
