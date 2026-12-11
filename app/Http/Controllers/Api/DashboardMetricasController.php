@@ -9,6 +9,7 @@ use Features\Dashboard\Domain\Entities\MetricasControlAccesoDashboard;
 use Features\Dashboard\Domain\Entities\MetricasGastosComunesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasOperativasDashboard;
 use Features\Dashboard\Domain\Entities\MetricasRecaudacionDashboard;
+use Features\Dashboard\Domain\Entities\MetricasRecaudacionReservasDashboard;
 use Features\Dashboard\Domain\Entities\MetricasUnidadesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasVotacionesDashboard;
 use Features\Dashboard\Domain\Entities\NoticiaResumenDashboard;
@@ -94,6 +95,24 @@ final class DashboardMetricasController extends Controller
             'publicaciones_disponibles' => $metricas->publicacionesDisponibles(),
             'solicitudes_residentes_pendientes' => $metricas->solicitudesResidentesPendientes(),
             'control_acceso' => $this->serializarControlAcceso($metricas->controlAcceso()),
+            'recaudacion_reservas' => $this->serializarRecaudacionReservas($metricas->recaudacionReservas()),
+        ];
+    }
+
+    /**
+     * @return array{periodo: string, periodo_nombre: string, monto_recaudado: int, pagos: int}|null
+     */
+    private function serializarRecaudacionReservas(?MetricasRecaudacionReservasDashboard $metricas): ?array
+    {
+        if ($metricas === null) {
+            return null;
+        }
+
+        return [
+            'periodo' => $metricas->periodo(),
+            'periodo_nombre' => $metricas->periodoNombre(),
+            'monto_recaudado' => $metricas->montoRecaudado(),
+            'pagos' => $metricas->pagos(),
         ];
     }
 

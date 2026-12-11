@@ -9,6 +9,7 @@ use Features\Reservas\Domain\Entities\EstadoPagoReserva;
 use Features\Reservas\Domain\Entities\EstadoReserva;
 use Features\Reservas\Domain\Entities\PagoReserva;
 use Features\Reservas\Domain\Entities\Reserva;
+use Features\Reservas\Domain\Entities\ResumenRecaudacionReservas;
 
 interface ReservasRepositoryInterface
 {
@@ -111,6 +112,9 @@ interface ReservasRepositoryInterface
     public function obtener(string $id, string $proyectoId): Reserva;
 
     public function contarPendientes(string $proyectoId): int;
+
+    /** Pagos de reservas aprobados durante el mes calendario en curso del proyecto. */
+    public function resumenRecaudacionMesEnCurso(string $proyectoId): ResumenRecaudacionReservas;
 
     /**
      * Reasigna las reservas activas futuras de un usuario desde una unidad

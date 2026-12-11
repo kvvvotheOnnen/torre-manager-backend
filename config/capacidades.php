@@ -27,6 +27,7 @@ return [
             'reservas.configurar_precio',
             'reservas.bloquear',
             'reservas.ver_historial',
+            'reservas.ver_recaudacion',
             'gastos.emitir',
             'gastos.configurar',
             'gastos.generar',

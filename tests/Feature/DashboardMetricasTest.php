@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Agrupacion;
 use App\Models\BoletaGastoComun;
+use App\Models\InstalacionExtra;
+use App\Models\PagoReserva;
 use App\Models\Paquete;
 use App\Models\PeriodoGastoComun;
 use App\Models\Proyecto;
@@ -19,6 +21,7 @@ use App\Models\Votacion;
 use App\Models\VotacionOpcion;
 use App\Models\VotacionVoto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -110,7 +113,8 @@ class DashboardMetricasTest extends TestCase
             ->assertJsonPath('publicaciones_disponibles', 1)
             ->assertJsonPath('solicitudes_residentes_pendientes', 1)
             ->assertJsonPath('control_acceso.visitas_esperadas_hoy', 1)
-            ->assertJsonPath('control_acceso.accesos_abiertos', 1);
+            ->assertJsonPath('control_acceso.accesos_abiertos', 1)
+            ->assertJsonPath('recaudacion_reservas', null);
     }
 
     public function test_modulo_deshabilitado_oculta_su_metrica(): void
@@ -144,7 +148,49 @@ class DashboardMetricasTest extends TestCase
             ->assertJsonPath('publicaciones_disponibles', null)
             ->assertJsonPath('solicitudes_residentes_pendientes', null)
             ->assertJsonPath('control_acceso', null)
+            ->assertJsonPath('recaudacion_reservas', null)
             ->assertJsonPath('unidades.total', 2);
+    }
+
+    public function test_admin_recibe_recaudacion_de_instalaciones_del_mes_en_curso(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-15 12:00', 'America/Santiago'));
+        [$proyecto] = $this->estructura();
+        [$otroProyecto] = $this->estructura('Otro');
+        $admin = $this->usuarioEn($proyecto, 'administrador');
+
+        $this->pagoReserva($proyecto, 30000, 'aprobado', '2026-12-11 10:00');
+        // 23:30 en Chile del último día del mes ya es enero en UTC.
+        $this->pagoReserva($proyecto, 20000, 'aprobado', '2026-12-31 23:30');
+        // 23:30 en Chile del 30 de noviembre ya es diciembre en UTC.
+        $this->pagoReserva($proyecto, 5000, 'aprobado', '2026-11-30 23:30');
+        $this->pagoReserva($proyecto, 7000, 'rechazado', '2026-12-12 10:00');
+        $this->pagoReserva($proyecto, 9000, 'iniciado', null);
+        $this->pagoReserva($otroProyecto, 11000, 'aprobado', '2026-12-12 10:00');
+
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/dashboard/metricas', $this->cabecera($proyecto))
+            ->assertOk()
+            ->assertJsonPath('recaudacion_reservas.periodo', '2026-12')
+            ->assertJsonPath('recaudacion_reservas.periodo_nombre', 'Diciembre 2026')
+            ->assertJsonPath('recaudacion_reservas.monto_recaudado', 50000)
+            ->assertJsonPath('recaudacion_reservas.pagos', 2);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_recaudacion_de_instalaciones_sin_pagos_es_cero(): void
+    {
+        [$proyecto] = $this->estructura();
+        $admin = $this->usuarioEn($proyecto, 'administrador');
+
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/dashboard/metricas', $this->cabecera($proyecto))
+            ->assertOk()
+            ->assertJsonPath('recaudacion_reservas.monto_recaudado', 0)
+            ->assertJsonPath('recaudacion_reservas.pagos', 0);
     }
 
     public function test_no_permite_metricas_de_un_proyecto_ajeno(): void
@@ -308,6 +354,31 @@ class DashboardMetricasTest extends TestCase
             'unidad_principal_id' => $unidades[0]->getKey(),
             'tipo_movimiento' => 'entrada',
             'registro_entrada_id' => null,
+        ]);
+    }
+
+    private function pagoReserva(Proyecto $proyecto, int $monto, string $estado, ?string $pagadoEnLocal): void
+    {
+        static $secuencia = 0;
+        $secuencia++;
+
+        $instalacion = InstalacionExtra::query()->where('proyecto_id', $proyecto->getKey())->first()
+            ?? InstalacionExtra::factory()->create(['proyecto_id' => $proyecto->getKey()]);
+        $reserva = Reserva::factory()->create([
+            'proyecto_id' => $proyecto->getKey(),
+            'instalacion_extra_id' => $instalacion->getKey(),
+        ]);
+
+        PagoReserva::query()->create([
+            'reserva_id' => $reserva->getKey(),
+            'proyecto_id' => $proyecto->getKey(),
+            'buy_order' => 'RS-DASH-'.$secuencia,
+            'session_id' => 'SESSION-DASH-'.$secuencia,
+            'monto' => $monto,
+            'estado' => $estado,
+            'pagado_en' => $pagadoEnLocal === null
+                ? null
+                : Carbon::parse($pagadoEnLocal, 'America/Santiago')->utc(),
         ]);
     }
 

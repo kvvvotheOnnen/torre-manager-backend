@@ -6,13 +6,16 @@ use App\Models\BloqueoReserva as BloqueoReservaModel;
 use App\Models\InstalacionExtra as InstalacionExtraModel;
 use App\Models\PagoReserva as PagoReservaModel;
 use App\Models\Reserva as ReservaModel;
+use DateTimeZone;
 use Features\Pagos\Domain\Entities\ResultadoTransaccionWebpay;
+use Features\Reportes\Domain\Entities\PeriodoPagos;
 use Features\Reservas\Domain\Entities\BloqueoReserva;
 use Features\Reservas\Domain\Entities\EspacioReservable;
 use Features\Reservas\Domain\Entities\EstadoPagoReserva;
 use Features\Reservas\Domain\Entities\EstadoReserva;
 use Features\Reservas\Domain\Entities\PagoReserva;
 use Features\Reservas\Domain\Entities\Reserva;
+use Features\Reservas\Domain\Entities\ResumenRecaudacionReservas;
 use Features\Reservas\Domain\Exceptions\EspacioNoEncontradoException;
 use Features\Reservas\Domain\Exceptions\PagoReservaInvalidoException;
 use Features\Reservas\Domain\Exceptions\ReservaNoEncontradaException;
@@ -424,6 +427,28 @@ final class ReservasRepository implements ReservasRepositoryInterface
             ->where('proyecto_id', $proyectoId)
             ->where('estado', EstadoReserva::Pendiente->value)
             ->count();
+    }
+
+    public function resumenRecaudacionMesEnCurso(string $proyectoId): ResumenRecaudacionReservas
+    {
+        $zona = (string) config('reportes.zona', 'America/Santiago');
+        $periodo = PeriodoPagos::mesCalendario(now($zona)->format('Y-m'), $zona);
+        $utc = new DateTimeZone('UTC');
+
+        $resumen = PagoReservaModel::query()
+            ->where('proyecto_id', $proyectoId)
+            ->where('estado', EstadoPagoReserva::Aprobado->value)
+            ->where('pagado_en', '>=', $periodo->inicio()->setTimezone($utc)->format('Y-m-d H:i:s'))
+            ->where('pagado_en', '<', $periodo->fin()->setTimezone($utc)->format('Y-m-d H:i:s'))
+            ->selectRaw('coalesce(sum(monto), 0) as monto, count(*) as pagos')
+            ->first();
+
+        return new ResumenRecaudacionReservas(
+            periodo: $periodo->clave(),
+            periodoNombre: $periodo->etiqueta(),
+            montoRecaudado: (int) ($resumen?->monto ?? 0),
+            pagos: (int) ($resumen?->pagos ?? 0),
+        );
     }
 
     public function obtener(string $id, string $proyectoId): Reserva

@@ -11,6 +11,7 @@ use Features\Dashboard\Domain\Entities\MetricasControlAccesoDashboard;
 use Features\Dashboard\Domain\Entities\MetricasGastosComunesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasOperativasDashboard;
 use Features\Dashboard\Domain\Entities\MetricasRecaudacionDashboard;
+use Features\Dashboard\Domain\Entities\MetricasRecaudacionReservasDashboard;
 use Features\Dashboard\Domain\Entities\MetricasUnidadesDashboard;
 use Features\Dashboard\Domain\Entities\MetricasVotacionesDashboard;
 use Features\Dashboard\Domain\Repositories\DashboardRepositoryInterface;
@@ -96,6 +97,17 @@ final class ObtenerMetricasOperativasDashboardUseCase
             'instalaciones_extra',
         ) ? $this->reservas->contarPendientes($proyectoActivoId) : null;
 
+        $recaudacionReservas = null;
+        if ($this->puedeVer($usuarioId, $proyectoActivoId, 'reservas.ver_recaudacion', 'instalaciones_extra')) {
+            $resumen = $this->reservas->resumenRecaudacionMesEnCurso($proyectoActivoId);
+            $recaudacionReservas = new MetricasRecaudacionReservasDashboard(
+                periodo: $resumen->periodo(),
+                periodoNombre: $resumen->periodoNombre(),
+                montoRecaudado: $resumen->montoRecaudado(),
+                pagos: $resumen->pagos(),
+            );
+        }
+
         $paquetesPendientes = $this->puedeVer(
             $usuarioId,
             $proyectoActivoId,
@@ -148,6 +160,7 @@ final class ObtenerMetricasOperativasDashboardUseCase
             publicacionesDisponibles: $publicacionesDisponibles,
             solicitudesResidentesPendientes: $solicitudesResidentesPendientes,
             controlAcceso: $controlAcceso,
+            recaudacionReservas: $recaudacionReservas,
         );
     }
 

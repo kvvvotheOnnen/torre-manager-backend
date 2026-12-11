@@ -14,7 +14,13 @@ final class MetricasOperativasDashboard
         private readonly ?int $publicacionesDisponibles,
         private readonly ?int $solicitudesResidentesPendientes,
         private readonly ?MetricasControlAccesoDashboard $controlAcceso,
+        private readonly ?MetricasRecaudacionReservasDashboard $recaudacionReservas = null,
     ) {}
+
+    public function recaudacionReservas(): ?MetricasRecaudacionReservasDashboard
+    {
+        return $this->recaudacionReservas;
+    }
 
     public function gastosComunes(): ?MetricasGastosComunesDashboard
     {
