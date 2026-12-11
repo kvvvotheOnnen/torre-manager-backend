@@ -141,7 +141,10 @@ use Features\Superadmin\Data\Repositories\SuperadminRepository;
 use Features\Superadmin\Domain\Repositories\SuperadminRepositoryInterface;
 use Features\Votaciones\Data\Repositories\VotacionesRepository;
 use Features\Votaciones\Domain\Repositories\VotacionesRepositoryInterface;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -227,6 +230,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->limitarIntentosDeLogin();
+
         Event::listen(PaqueteRegistrado::class, NotificarPaqueteRegistrado::class);
         Event::listen(PaqueteRetirado::class, NotificarPaqueteRetirado::class);
         Event::listen(PublicacionEnviadaARevision::class, NotificarPublicacionEnRevision::class);
@@ -247,5 +252,27 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(ReservaCancelada::class, NotificarReservaCancelada::class);
         Event::listen(ComunicadoPublicado::class, NotificarComunicadoPublicado::class);
         Event::listen(BoletaGastoComunGenerada::class, NotificarBoletaGastoComun::class);
+    }
+
+    /**
+     * Freno a la fuerza bruta en el login: 5 intentos por minuto por cuenta
+     * desde una IP, y 20 por minuto por IP aunque cambie el correo.
+     */
+    private function limitarIntentosDeLogin(): void
+    {
+        RateLimiter::for('login', function (Request $request): array {
+            $correo = mb_strtolower(trim((string) $request->input('email')));
+            $ip = (string) $request->ip();
+
+            $respuesta = static fn (Request $request, array $headers) => response()->json([
+                'message' => 'Demasiados intentos de inicio de sesión. Intenta nuevamente en '
+                    .($headers['Retry-After'] ?? 60).' segundos.',
+            ], 429, $headers);
+
+            return [
+                Limit::perMinute(5)->by('login:correo:'.$correo.'|'.$ip)->response($respuesta),
+                Limit::perMinute(20)->by('login:ip:'.$ip)->response($respuesta),
+            ];
+        });
     }
 }

@@ -38,7 +38,7 @@ use App\Http\Controllers\Api\VotacionesController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 Route::get('pagos/webpay/redirigir/{token}', [PagoWebpayController::class, 'redirigir']);
 Route::match(['get', 'post'], 'pagos/webpay/retorno', [PagoWebpayController::class, 'retorno']);
