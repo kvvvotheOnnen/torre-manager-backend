@@ -95,7 +95,7 @@ Route::middleware(['auth:sanctum', 'role.proyecto:administrador', 'modulo:asiste
 
 Route::middleware(['auth:sanctum', 'role.proyecto:residente,propietario'])->prefix('residente')->group(function (): void {
     Route::get('mi-informacion', [ResidenteController::class, 'miInformacion']);
-    Route::post('asistente/consultas', [AsistenteResidenteController::class, 'consultar']);
+    Route::post('asistente/consultas', [AsistenteResidenteController::class, 'consultar'])->middleware('throttle:6,1');
 });
 
 Route::middleware(['auth:sanctum', 'puede:gastos.ver_propio'])->prefix('residente/gastos-comunes')->group(function (): void {

@@ -42,6 +42,8 @@ return [
         'timeout' => env('OLLAMA_TIMEOUT', 180),
         'num_ctx' => env('OLLAMA_NUM_CTX', 8192),
         'max_document_tokens' => env('OLLAMA_MAX_DOCUMENT_TOKENS', 6000),
+        // Consultas al modelo que pueden estar en curso a la vez; el resto recibe "ocupado".
+        'max_concurrentes' => env('ASISTENTE_MAX_CONCURRENTES', 15),
     ],
 
 ];

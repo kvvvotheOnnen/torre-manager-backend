@@ -20,7 +20,9 @@ use Features\Archivos\Data\FabricaAlmacenes;
 use Features\Archivos\Domain\Contracts\AlmacenArchivos;
 use Features\Asistente\Data\Repositories\DocumentoRepository;
 use Features\Asistente\Data\Repositories\OllamaRepository;
+use Features\Asistente\Data\Services\LimitadorConsultasCache;
 use Features\Asistente\Data\Services\PdfTextExtractor;
+use Features\Asistente\Domain\Contracts\LimitadorConsultasIA;
 use Features\Asistente\Domain\Repositories\DocumentoRepositoryInterface;
 use Features\Asistente\Domain\Repositories\ExtractorPdfInterface;
 use Features\Asistente\Domain\Repositories\ModeloIARepositoryInterface;
@@ -163,6 +165,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(DocumentoRepositoryInterface::class, DocumentoRepository::class);
         $this->app->bind(ExtractorPdfInterface::class, PdfTextExtractor::class);
         $this->app->bind(ModeloIARepositoryInterface::class, OllamaRepository::class);
+        $this->app->bind(LimitadorConsultasIA::class, LimitadorConsultasCache::class);
         $this->app->bind(AuthRepositoryInterface::class, AuthRepository::class);
         $this->app->bind(CorreoRepositoryInterface::class, function (): CorreoRepositoryInterface {
             return config('correo.driver') === 'log'
