@@ -8,7 +8,6 @@ use Features\Acceso\Domain\Exceptions\SeparacionRolesException;
 use Features\Acceso\Domain\Services\DisponibilidadUnidad;
 use Features\Acceso\Domain\UseCases\AsignarVinculoUnidadUseCase;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
-use Features\SolicitudesResidente\Domain\Entities\OrigenSolicitud;
 use Features\SolicitudesResidente\Domain\Entities\SolicitudResidente;
 use Features\SolicitudesResidente\Domain\Events\SolicitudAprobada;
 use Features\SolicitudesResidente\Domain\Exceptions\SolicitudInvalidaException;
@@ -60,15 +59,16 @@ final class AprobarSolicitudUseCase
                 );
             }
 
-            // Una solicitud de unidad adicional solo se pidió sobre una unidad
-            // disponible: si entremedio se ocupó, no se reemplaza a nadie.
-            if ($solicitud->origen() === OrigenSolicitud::Propietario
-                && ! $this->disponibilidad->estaDisponible(
-                    $solicitud->unidadPrincipalId(),
-                    $principal->tipoVinculo(),
-                )) {
+            // Aprobar nunca reemplaza a un propietario o arrendatario activo:
+            // la unidad debe liberarse antes desde Cambio de unidad.
+            $tipo = $principal->tipoVinculo();
+
+            if ($this->disponibilidad->esSolicitable($tipo)
+                && ! $this->disponibilidad->estaDisponible($solicitud->unidadPrincipalId(), $tipo)) {
                 throw SolicitudInvalidaException::porque(
-                    'La unidad fue ocupada por otra persona. Libérala antes de aprobar esta solicitud.',
+                    $tipo === TipoVinculo::Propietario
+                        ? 'La unidad ya tiene un propietario activo. Libérala desde Cambio de unidad antes de aprobar esta solicitud.'
+                        : 'La unidad ya tiene un arrendatario u ocupante activo. Libérala desde Cambio de unidad antes de aprobar esta solicitud.',
                 );
             }
 

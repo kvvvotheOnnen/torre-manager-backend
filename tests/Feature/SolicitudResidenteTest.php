@@ -153,18 +153,12 @@ class SolicitudResidenteTest extends TestCase
         );
     }
 
-    public function test_aprobar_propietario_cierra_el_anterior(): void
+    public function test_aprobar_propietario_con_unidad_ocupada_falla_sin_reemplazar(): void
     {
         [$proyecto, $unidad] = $this->estructura();
         $admin = $this->staff($proyecto, Rol::Administrador);
         $anterior = $this->usuario('Propietario Anterior', 'propietario.anterior@example.test');
-        UnidadUsuario::query()->create([
-            'unidad_principal_id' => $unidad->getKey(),
-            'usuario_id' => $anterior->getKey(),
-            'tipo_vinculo' => 'propietario',
-            'fecha_inicio' => '2025-01-01',
-            'es_actual' => true,
-        ]);
+        $this->vincular($unidad, $anterior, 'propietario');
 
         $nuevo = $this->usuario('Propietario Nuevo', 'propietario.nuevo@example.test');
         $solicitud = $this->crearSolicitud($proyecto, $unidad, 'propietario', $nuevo);
@@ -175,22 +169,89 @@ class SolicitudResidenteTest extends TestCase
             '/api/admin/solicitudes-residentes/'.$solicitud->getKey().'/aprobar',
             [],
             $this->headers($proyecto),
-        )->assertOk();
+        )
+            ->assertStatus(422)
+            ->assertJsonPath(
+                'message',
+                'La unidad ya tiene un propietario activo. Libérala desde Cambio de unidad antes de aprobar esta solicitud.',
+            );
 
         $this->assertDatabaseHas('unidad_usuario', [
             'unidad_principal_id' => $unidad->getKey(),
             'usuario_id' => $anterior->getKey(),
             'tipo_vinculo' => 'propietario',
-            'es_actual' => false,
+            'es_actual' => true,
         ]);
-        $this->assertSame(
-            1,
-            UnidadUsuario::query()
-                ->where('unidad_principal_id', $unidad->getKey())
-                ->where('tipo_vinculo', 'propietario')
-                ->where('es_actual', true)
-                ->count(),
-        );
+        $this->assertDatabaseMissing('unidad_usuario', ['usuario_id' => $nuevo->getKey()]);
+        $this->assertDatabaseHas('solicitudes_residente', [
+            'id' => $solicitud->getKey(),
+            'estado' => 'pendiente',
+        ]);
+    }
+
+    public function test_aprobar_arrendatario_con_unidad_arrendada_falla_sin_reemplazar(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        $admin = $this->staff($proyecto, Rol::Administrador);
+        $anterior = $this->usuario('Arrendatario Anterior', 'arrendatario.anterior@example.test');
+        $this->vincular($unidad, $anterior, 'arrendatario');
+
+        $nuevo = $this->usuario('Arrendatario Nuevo', 'arrendatario.nuevo@example.test');
+        $solicitud = $this->crearSolicitud($proyecto, $unidad, 'arrendatario', $nuevo);
+
+        Sanctum::actingAs($admin);
+
+        $this->postJson(
+            '/api/admin/solicitudes-residentes/'.$solicitud->getKey().'/aprobar',
+            [],
+            $this->headers($proyecto),
+        )
+            ->assertStatus(422)
+            ->assertJsonPath(
+                'message',
+                'La unidad ya tiene un arrendatario u ocupante activo. Libérala desde Cambio de unidad antes de aprobar esta solicitud.',
+            );
+
+        $this->assertDatabaseHas('unidad_usuario', [
+            'usuario_id' => $anterior->getKey(),
+            'tipo_vinculo' => 'arrendatario',
+            'es_actual' => true,
+        ]);
+        $this->assertDatabaseMissing('unidad_usuario', ['usuario_id' => $nuevo->getKey()]);
+        $this->assertDatabaseHas('solicitudes_residente', [
+            'id' => $solicitud->getKey(),
+            'estado' => 'pendiente',
+        ]);
+    }
+
+    public function test_aprobar_arrendatario_en_unidad_con_propietario_es_permitido(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        $admin = $this->staff($proyecto, Rol::Administrador);
+        $propietario = $this->usuario('Propietario Demo', 'propietario.demo@example.test');
+        $this->vincular($unidad, $propietario, 'propietario');
+
+        $arrendatario = $this->usuario('Arrendatario Demo', 'arrendatario.demo@example.test');
+        $solicitud = $this->crearSolicitud($proyecto, $unidad, 'arrendatario', $arrendatario);
+
+        Sanctum::actingAs($admin);
+
+        $this->postJson(
+            '/api/admin/solicitudes-residentes/'.$solicitud->getKey().'/aprobar',
+            [],
+            $this->headers($proyecto),
+        )->assertOk();
+
+        $this->assertDatabaseHas('unidad_usuario', [
+            'usuario_id' => $propietario->getKey(),
+            'tipo_vinculo' => 'propietario',
+            'es_actual' => true,
+        ]);
+        $this->assertDatabaseHas('unidad_usuario', [
+            'usuario_id' => $arrendatario->getKey(),
+            'tipo_vinculo' => 'arrendatario',
+            'es_actual' => true,
+        ]);
     }
 
     public function test_aprobar_sin_usuario_principal_asociado_falla(): void
@@ -469,6 +530,17 @@ class SolicitudResidenteTest extends TestCase
     }
 
     /** @return array<string, string> */
+    private function vincular(UnidadPrincipal $unidad, User $usuario, string $tipo): void
+    {
+        UnidadUsuario::query()->create([
+            'unidad_principal_id' => $unidad->getKey(),
+            'usuario_id' => $usuario->getKey(),
+            'tipo_vinculo' => $tipo,
+            'fecha_inicio' => '2025-01-01',
+            'es_actual' => true,
+        ]);
+    }
+
     private function headers(Proyecto $proyecto): array
     {
         return ['X-Proyecto-Id' => (string) $proyecto->getKey()];
