@@ -77,7 +77,7 @@ class HistorialQuinchoTest extends TestCase
         $this->assertSame([], Storage::disk('reportes')->files("{$carpeta}/mensual"));
 
         $texto = $this->texto((string) Storage::disk('reportes')->get("{$carpeta}/diario/2026-12-09.pdf"));
-        foreach (['Historial del quincho', 'Solicitud', 'Aprobación', 'Rechazo', 'Mantención programada', 'Pago', '$25.000', 'Bloqueo', 'Desbloqueo', 'Limpieza profunda', 'Quincho'] as $esperado) {
+        foreach (['Gráficos', 'Solicitudes aprobadas vs. rechazadas', 'Movimientos por franja horaria', 'Solicitudes por espacio', 'Historial del quincho', 'Solicitud', 'Aprobación', 'Rechazo', 'Mantención programada', 'Pago', '$25.000', 'Bloqueo', 'Desbloqueo', 'Limpieza profunda', 'Quincho'] as $esperado) {
             $this->assertStringContainsString($esperado, $texto);
         }
         $this->assertStringNotContainsString('22/12/2026', $texto);
@@ -114,7 +114,11 @@ class HistorialQuinchoTest extends TestCase
         $carpeta = "reportes/{$proyecto->getKey()}/quincho";
         Storage::disk('reportes')->assertExists("{$carpeta}/diario/2026-12-31.pdf");
         Storage::disk('reportes')->assertExists("{$carpeta}/mensual/2026-12.pdf");
-        $this->assertStringContainsString('28/12/2026', $this->texto((string) Storage::disk('reportes')->get("{$carpeta}/mensual/2026-12.pdf")));
+        $mensual = $this->texto((string) Storage::disk('reportes')->get("{$carpeta}/mensual/2026-12.pdf"));
+        $this->assertStringContainsString('28/12/2026', $mensual);
+        $this->assertStringContainsString('Movimientos por día', $mensual);
+        // El diario del 31 no tiene movimientos: los gráficos avisan sin romper el PDF.
+        $this->assertStringContainsString('Sin datos', $this->texto((string) Storage::disk('reportes')->get("{$carpeta}/diario/2026-12-31.pdf")));
 
         Storage::disk('reportes')->put("{$carpeta}/mensual/2026-12.pdf", 'ORIGINAL');
         $this->artisan('reportes:generar-historial-quincho --tipo=mensual')->assertSuccessful();

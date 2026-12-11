@@ -82,6 +82,19 @@ final class HistorialQuinchoPdfDompdf implements GeneradorPdfHistorialQuinchoInt
                 ['Pagos', self::clp($reporte->montoPagado()), $reporte->cantidad(MovimientoReserva::PAGO).' aprobados'],
                 ['Bloqueos', (string) $reporte->cantidad(MovimientoReserva::BLOQUEO), $reporte->cantidad(MovimientoReserva::DESBLOQUEO).' desbloqueos'],
             ])
+            .'<h2>Gráficos</h2>'
+            .$this->barraComparativa(
+                'Solicitudes aprobadas vs. rechazadas',
+                $reporte->cantidad(MovimientoReserva::APROBACION),
+                'Aprobadas',
+                $reporte->cantidad(MovimientoReserva::RECHAZO),
+                'Rechazadas',
+            )
+            .$this->graficoColumnas(
+                $mensual ? 'Movimientos por día' : 'Movimientos por franja horaria',
+                $reporte->actividadEnElTiempo(),
+            )
+            .$this->graficoBarras('Solicitudes por espacio', $reporte->solicitudesPorEspacio())
             .$this->tabla(
                 'Movimientos',
                 [$mensual ? 'Fecha' : 'Hora', 'Tipo', 'Espacio', 'Día reservado', 'Unidad', 'Responsable', 'Detalle'],

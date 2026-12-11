@@ -107,6 +107,75 @@ trait EstilosPdfReporte
             .'</div>';
     }
 
+    /**
+     * Columnas verticales con su valor encima y la etiqueta debajo.
+     *
+     * @param  array<int, array{0: string, 1: int}>  $serie
+     */
+    private function graficoColumnas(string $titulo, array $serie): string
+    {
+        $maximo = max([0, ...array_map(static fn (array $par): int => $par[1], $serie)]);
+        if ($serie === [] || $maximo === 0) {
+            return $this->graficoSinDatos($titulo);
+        }
+
+        $alturaMaxima = 80;
+        $ancho = round(100 / count($serie), 2);
+        $valores = '';
+        $columnas = '';
+        $etiquetas = '';
+
+        foreach ($serie as [$etiqueta, $valor]) {
+            $altura = $valor > 0 ? max(2, (int) round($valor * $alturaMaxima / $maximo)) : 0;
+            $valores .= '<td class="col-valor" style="width:'.$ancho.'%">'.($valor > 0 ? $valor : '').'</td>';
+            $columnas .= '<td class="col-celda" style="height:'.$alturaMaxima.'px">'
+                .($altura > 0 ? '<div class="col-barra" style="height:'.$altura.'px"></div>' : '')
+                .'</td>';
+            $etiquetas .= '<td class="col-etiqueta">'.e($etiqueta).'</td>';
+        }
+
+        return '<div class="grafico">'
+            .'<div class="comparativa-titulo">'.e($titulo).'</div>'
+            .'<table class="columnas"><tr>'.$valores.'</tr><tr>'.$columnas.'</tr><tr>'.$etiquetas.'</tr></table>'
+            .'</div>';
+    }
+
+    /**
+     * Barras horizontales para rankings: etiqueta, barra y valor.
+     *
+     * @param  array<int, array{0: string, 1: int}>  $serie
+     */
+    private function graficoBarras(string $titulo, array $serie): string
+    {
+        $maximo = max([0, ...array_map(static fn (array $par): int => $par[1], $serie)]);
+        if ($serie === [] || $maximo === 0) {
+            return $this->graficoSinDatos($titulo);
+        }
+
+        $filas = '';
+        foreach ($serie as [$etiqueta, $valor]) {
+            $porcentaje = max(1, (int) round($valor * 100 / $maximo));
+            $filas .= '<tr>'
+                .'<td class="barras-etiqueta">'.e($etiqueta).'</td>'
+                .'<td class="barras-pista"><div class="barras-relleno" style="width:'.$porcentaje.'%"></div></td>'
+                .'<td class="barras-valor">'.$valor.'</td>'
+                .'</tr>';
+        }
+
+        return '<div class="grafico">'
+            .'<div class="comparativa-titulo">'.e($titulo).'</div>'
+            .'<table class="barras">'.$filas.'</table>'
+            .'</div>';
+    }
+
+    private function graficoSinDatos(string $titulo): string
+    {
+        return '<div class="grafico">'
+            .'<div class="comparativa-titulo">'.e($titulo).'</div>'
+            .'<table class="barra"><tr><td class="barra-vacia" style="width:100%">Sin datos</td></tr></table>'
+            .'</div>';
+    }
+
     private function css(): string
     {
         return <<<'CSS'
@@ -146,6 +215,19 @@ trait EstilosPdfReporte
             .punto { display: inline-block; width: 7px; height: 7px; margin-right: 3px; }
             .punto-a { background: #16a34a; }
             .punto-b { background: #dc2626; }
+            .grafico { margin: 4px 0 12px; page-break-inside: avoid; }
+            .columnas { table-layout: fixed; border-collapse: collapse; margin: 0; }
+            .columnas td, .columnas tr:nth-child(even) td { border: none; background: none; padding: 0 1px; text-align: center; }
+            .columnas .col-valor { font-size: 6.5px; color: #334155; vertical-align: bottom; height: 9px; }
+            .columnas .col-celda { vertical-align: bottom; border-bottom: 0.5px solid #94a3b8; }
+            .col-barra { background: #2563eb; width: 80%; margin: 0 auto; }
+            .columnas .col-etiqueta { font-size: 6px; color: #64748b; padding-top: 2px; }
+            .barras { border-collapse: collapse; margin: 0; }
+            .barras td, .barras tr:nth-child(even) td { border: none; background: none; padding: 2px 4px; vertical-align: middle; }
+            .barras .barras-etiqueta { width: 28%; font-size: 8px; color: #334155; }
+            .barras .barras-pista { width: 62%; }
+            .barras-relleno { background: #2563eb; height: 10px; }
+            .barras .barras-valor { width: 10%; font-size: 8px; font-weight: bold; text-align: right; }
             .aviso-parcial { background: #fef3c7; border: 0.5px solid #f59e0b; color: #92400e; padding: 5px 8px; margin: 4px 0 8px; font-size: 8.5px; font-weight: bold; }
             CSS;
     }

@@ -66,6 +66,13 @@ final class HistorialPaqueteriaPdfDompdf implements GeneradorPdfHistorialPaquete
                 ['Retiros', (string) $reporte->retiros(), 'Paquetes entregados'],
                 ['Pendientes', (string) $reporte->pendientesAlCierre(), $reporte->parcial() ? 'Sin retirar ahora' : 'Sin retirar al cierre'],
             ])
+            .'<h2>Gráficos</h2>'
+            .$this->barraComparativa('Ingresos vs. retiros', $reporte->ingresos(), 'Ingresos', $reporte->retiros(), 'Retiros')
+            .$this->graficoColumnas(
+                $periodo->esMensual() ? 'Movimientos por día' : 'Movimientos por franja horaria',
+                $reporte->actividadEnElTiempo(),
+            )
+            .$this->graficoBarras('Unidades con más paquetes recibidos', $reporte->unidadesConMasIngresos())
             .$this->tabla(
                 'Movimientos',
                 [$periodo->esMensual() ? 'Fecha' : 'Hora', 'Tipo', 'Unidad', 'Paquete', 'Residente', 'Registró / Retiró'],

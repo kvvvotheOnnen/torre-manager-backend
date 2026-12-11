@@ -67,6 +67,9 @@ class HistorialPaqueteriaTest extends TestCase
         $this->assertStringContainsString('Caja de ayer', $texto);
         $this->assertStringContainsString('Ingreso', $texto);
         $this->assertStringContainsString('Retiro', $texto);
+        foreach (['Gráficos', 'Ingresos vs. retiros', 'Movimientos por franja horaria', 'Unidades con más paquetes recibidos', '10-12', '18-20'] as $grafico) {
+            $this->assertStringContainsString($grafico, $texto);
+        }
         $this->assertStringNotContainsString('Sobre de hoy', $texto);
     }
 
@@ -277,7 +280,8 @@ class HistorialPaqueteriaTest extends TestCase
 
     private function texto(string $pdf): string
     {
-        return (new Parser)->parseContent($pdf)->getText();
+        // Las celdas angostas parten el texto en varias líneas.
+        return (string) preg_replace('/\s+/u', ' ', (new Parser)->parseContent($pdf)->getText());
     }
 
     /** @return array<string, string> */

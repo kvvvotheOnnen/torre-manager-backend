@@ -2,6 +2,8 @@
 
 namespace Features\Reportes\Domain\Entities;
 
+use Features\Reportes\Domain\Services\SerieTemporalMovimientos;
+
 /** Contenido del PDF de historial de paquetería de un día o un mes. */
 final class ReporteHistorialPaqueteria
 {
@@ -47,6 +49,36 @@ final class ReporteHistorialPaqueteria
     public function pendientesAlCierre(): int
     {
         return $this->pendientesAlCierre;
+    }
+
+    /**
+     * Movimientos por franja de 2 horas (diario) o por día (mensual).
+     *
+     * @return array<int, array{0: string, 1: int}>
+     */
+    public function actividadEnElTiempo(): array
+    {
+        return SerieTemporalMovimientos::contar($this->periodo, array_map(
+            static fn (MovimientoPaquete $m): string => $m->fechaHora(),
+            $this->movimientos,
+        ));
+    }
+
+    /**
+     * Unidades que más paquetes recibieron en el período.
+     *
+     * @return array<int, array{0: string, 1: int}>
+     */
+    public function unidadesConMasIngresos(int $limite = 5): array
+    {
+        $conteo = [];
+        foreach ($this->movimientos as $movimiento) {
+            if ($movimiento->esIngreso()) {
+                $conteo[$movimiento->unidad()] = ($conteo[$movimiento->unidad()] ?? 0) + 1;
+            }
+        }
+
+        return SerieTemporalMovimientos::ranking($conteo, $limite);
     }
 
     public function parcial(): bool
