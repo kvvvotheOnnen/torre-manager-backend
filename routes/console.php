@@ -45,3 +45,9 @@ Schedule::command('reportes:generar-historial-paqueteria')
     ->dailyAt('00:30')
     ->timezone('America/Santiago')
     ->withoutOverlapping();
+
+// Historial del quincho (reservas): diario de ayer y, el día 1, el mes anterior.
+Schedule::command('reportes:generar-historial-quincho')
+    ->dailyAt('00:40')
+    ->timezone('America/Santiago')
+    ->withoutOverlapping();

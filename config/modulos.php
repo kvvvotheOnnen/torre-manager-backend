@@ -65,6 +65,7 @@ return [
             'reservas.gestionar',
             'reservas.configurar_precio',
             'reservas.bloquear',
+            'reservas.ver_historial',
         ],
         'gastos_comunes' => [
             'gastos.ver_propio',
