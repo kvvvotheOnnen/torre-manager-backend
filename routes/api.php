@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\EmpleadosController;
 use App\Http\Controllers\Api\FuncionesDashboardController;
 use App\Http\Controllers\Api\GastosComunesAdminController;
 use App\Http\Controllers\Api\GastosComunesResidenteController;
+use App\Http\Controllers\Api\HistorialCambioUnidadController;
 use App\Http\Controllers\Api\HistorialPaqueteriaController;
 use App\Http\Controllers\Api\HistorialQuinchoController;
 use App\Http\Controllers\Api\InfraestructuraController;
@@ -210,6 +211,17 @@ Route::middleware(['auth:sanctum', 'puede:residentes.cambiar_unidad'])->prefix('
 
 Route::middleware(['auth:sanctum', 'puede:residentes.liberar_unidad'])->prefix('admin/cambio-unidad')->group(function (): void {
     Route::post('unidades/{unidad}/liberar', [CambioUnidadResidenteController::class, 'liberar'])->whereNumber('unidad');
+});
+
+Route::middleware(['auth:sanctum', 'puede:residentes.ver_historial_unidad'])->prefix('admin/cambio-unidad/historial-pdf')->group(function (): void {
+    Route::get('/', [HistorialCambioUnidadController::class, 'index']);
+    Route::get('vista-previa', [HistorialCambioUnidadController::class, 'vistaPrevia']);
+    Route::get('{tipo}/{clave}/descargar', [HistorialCambioUnidadController::class, 'descargar'])
+        ->where('tipo', 'diario|mensual')
+        ->where('clave', '[0-9]{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?');
+    Route::post('{tipo}/{clave}/recuperar', [HistorialCambioUnidadController::class, 'recuperar'])
+        ->where('tipo', 'diario|mensual')
+        ->where('clave', '[0-9]{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?');
 });
 
 Route::middleware(['auth:sanctum', 'puede:residentes.ver_historial_unidad'])->prefix('admin/cambio-unidad')->group(function (): void {

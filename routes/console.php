@@ -51,3 +51,9 @@ Schedule::command('reportes:generar-historial-quincho')
     ->dailyAt('00:40')
     ->timezone('America/Santiago')
     ->withoutOverlapping();
+
+// Historial de cambios de unidad: diario de ayer y, el día 1, el mes anterior.
+Schedule::command('reportes:generar-historial-cambio-unidad')
+    ->dailyAt('00:50')
+    ->timezone('America/Santiago')
+    ->withoutOverlapping();

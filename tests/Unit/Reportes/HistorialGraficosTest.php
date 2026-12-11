@@ -2,9 +2,11 @@
 
 namespace Tests\Unit\Reportes;
 
+use Features\Reportes\Domain\Entities\MovimientoCambioUnidad;
 use Features\Reportes\Domain\Entities\MovimientoPaquete;
 use Features\Reportes\Domain\Entities\MovimientoReserva;
 use Features\Reportes\Domain\Entities\PeriodoPagos;
+use Features\Reportes\Domain\Entities\ReporteHistorialCambioUnidad;
 use Features\Reportes\Domain\Entities\ReporteHistorialPaqueteria;
 use Features\Reportes\Domain\Entities\ReporteHistorialQuincho;
 use PHPUnit\Framework\TestCase;
@@ -76,6 +78,26 @@ class HistorialGraficosTest extends TestCase
 
         $this->assertSame([['Quincho', 2], ['Piscina', 1]], $reporte->solicitudesPorEspacio());
         $this->assertSame(4, array_sum(array_column($reporte->actividadEnElTiempo(), 1)));
+    }
+
+    public function test_cambio_de_unidad_cuenta_entradas_salidas_tipos_y_agrupaciones(): void
+    {
+        $periodo = PeriodoPagos::diario('2026-12-09', self::ZONA);
+        $reporte = new ReporteHistorialCambioUnidad('Proyecto', $periodo, [
+            // Cambio dentro de la misma torre: la agrupación cuenta una vez.
+            new MovimientoCambioUnidad('mover', '2026-12-09 09:00', 'Ana', 'Torre A · 101', 'Torre A · 102', ['Torre A'], null, 1, 1, 3),
+            new MovimientoCambioUnidad('mover', '2026-12-09 10:00', 'Beto', 'Torre A · 201', 'Torre B · 301', ['Torre A', 'Torre B'], null, 1, 1),
+            new MovimientoCambioUnidad('liberar', '2026-12-09 11:00', 'Caro, Dani', 'Torre B · 401', null, ['Torre B'], null, 0, 2),
+            new MovimientoCambioUnidad('anexar', '2026-12-09 23:00', 'Eli', 'Torre A · 501', null, ['Torre A'], null, 1, 0),
+        ]);
+
+        $this->assertSame(3, $reporte->entradas());
+        $this->assertSame(4, $reporte->salidas());
+        $this->assertSame(2, $reporte->ocupantesLiberados());
+        $this->assertSame(3, $reporte->reasignaciones());
+        $this->assertSame([['Cambio de unidad', 2], ['Liberación', 1], ['Anexo', 1]], $reporte->cambiosPorTipo());
+        $this->assertSame([['Torre A', 3], ['Torre B', 2]], $reporte->agrupacionesConMasCambios());
+        $this->assertSame(['22-24', 1], $reporte->actividadEnElTiempo()[11]);
     }
 
     public function test_reporte_vacio_entrega_series_en_cero(): void
