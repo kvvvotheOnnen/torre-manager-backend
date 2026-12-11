@@ -11,6 +11,7 @@ use Features\Asistente\Domain\Repositories\ExtractorPdfInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -279,5 +280,92 @@ class AsistenteTest extends TestCase
                     OllamaRepository::RESPUESTA_NO_ENCONTRADA,
                 );
         });
+    }
+
+    public function test_sin_cupo_responde_ocupado_sin_llamar_al_modelo(): void
+    {
+        config()->set('services.ollama.max_concurrentes', 1);
+        $this->residenteConDocumento();
+        Http::fake();
+
+        $ocupado = Cache::lock('asistente:cupo:1', 60);
+        $this->assertTrue($ocupado->get());
+
+        $this->postJson('/api/residente/asistente/consultas', ['pregunta' => '¿Dónde está el quincho?'])
+            ->assertStatus(503)
+            ->assertHeader('Retry-After', '30')
+            ->assertJsonPath(
+                'message',
+                'El asistente está atendiendo muchas consultas en este momento. Intenta nuevamente en unos segundos.',
+            );
+
+        Http::assertNothingSent();
+        $ocupado->release();
+    }
+
+    public function test_cada_consulta_libera_su_cupo_al_terminar(): void
+    {
+        config()->set('services.ollama.max_concurrentes', 1);
+        $this->residenteConDocumento();
+        Http::fake(['*/api/chat' => Http::response(['message' => ['content' => 'Piso 7 [Página 1].']])]);
+
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson('/api/residente/asistente/consultas', ['pregunta' => '¿Dónde está el quincho?'])
+                ->assertOk();
+        }
+
+        $this->assertTrue(Cache::lock('asistente:cupo:1', 60)->get());
+    }
+
+    public function test_si_el_modelo_falla_el_cupo_tambien_se_libera(): void
+    {
+        config()->set('services.ollama.max_concurrentes', 1);
+        $this->residenteConDocumento();
+        Http::fake(['*/api/chat' => Http::response(['error' => 'boom'], 500)]);
+
+        $this->postJson('/api/residente/asistente/consultas', ['pregunta' => '¿Dónde está el quincho?'])
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'El modelo de IA no devolvió una respuesta válida.');
+
+        $this->assertTrue(Cache::lock('asistente:cupo:1', 60)->get());
+    }
+
+    public function test_sin_documento_no_ocupa_cupo(): void
+    {
+        config()->set('services.ollama.max_concurrentes', 1);
+        $proyecto = Proyecto::factory()->create();
+        Sanctum::actingAs(User::factory()->create(['rol' => 'residente', 'proyecto_id' => $proyecto->getKey()]));
+
+        $ocupado = Cache::lock('asistente:cupo:1', 60);
+        $ocupado->get();
+
+        $this->postJson('/api/residente/asistente/consultas', ['pregunta' => '¿Dónde está el quincho?'])
+            ->assertNotFound();
+
+        $ocupado->release();
+    }
+
+    public function test_una_persona_puede_hacer_seis_preguntas_por_minuto(): void
+    {
+        $this->residenteConDocumento();
+        Http::fake(['*/api/chat' => Http::response(['message' => ['content' => 'Piso 7 [Página 1].']])]);
+
+        for ($i = 0; $i < 6; $i++) {
+            $this->postJson('/api/residente/asistente/consultas', ['pregunta' => '¿Dónde está el quincho?'])
+                ->assertOk();
+        }
+
+        $this->postJson('/api/residente/asistente/consultas', ['pregunta' => '¿Dónde está el quincho?'])
+            ->assertStatus(429);
+    }
+
+    private function residenteConDocumento(): void
+    {
+        $proyecto = Proyecto::factory()->create();
+        Documento::factory()->create(['proyecto_id' => $proyecto->getKey()]);
+        Sanctum::actingAs(User::factory()->create([
+            'rol' => 'residente',
+            'proyecto_id' => $proyecto->getKey(),
+        ]));
     }
 }

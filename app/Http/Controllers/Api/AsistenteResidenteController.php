@@ -7,6 +7,7 @@ use App\Http\Requests\Asistente\ConsultarAsistenteRequest;
 use Features\Acceso\Domain\Services\AccesoProyectoService;
 use Features\Asistente\Domain\Entities\FuenteRespuesta;
 use Features\Asistente\Domain\Entities\RespuestaAsistente;
+use Features\Asistente\Domain\Exceptions\AsistenteOcupadoException;
 use Features\Asistente\Domain\Exceptions\DocumentoNoDisponibleException;
 use Features\Asistente\Domain\Exceptions\ModeloNoDisponibleException;
 use Features\Asistente\Domain\UseCases\ConsultarAsistenteUseCase;
@@ -49,6 +50,8 @@ final class AsistenteResidenteController extends Controller
             );
         } catch (DocumentoNoDisponibleException $exception) {
             return response()->json(['message' => $exception->getMessage()], 404);
+        } catch (AsistenteOcupadoException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 503, ['Retry-After' => '30']);
         } catch (ModeloNoDisponibleException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }
