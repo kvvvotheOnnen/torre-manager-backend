@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\FuncionesDashboardController;
 use App\Http\Controllers\Api\GastosComunesAdminController;
 use App\Http\Controllers\Api\GastosComunesResidenteController;
 use App\Http\Controllers\Api\HistorialCambioUnidadController;
+use App\Http\Controllers\Api\HistorialGastoComunUnidadController;
 use App\Http\Controllers\Api\HistorialPaqueteriaController;
 use App\Http\Controllers\Api\HistorialQuinchoController;
 use App\Http\Controllers\Api\HistorialSolicitudesResidenteController;
@@ -152,6 +153,9 @@ Route::middleware(['auth:sanctum', 'puede:reportes.gastos_comunes', 'modulo:gast
     Route::get('{periodo}/pdf', [ReportePagosGastoComunController::class, 'pdf'])
         ->where('periodo', '[0-9]{4}-(0[1-9]|1[0-2])');
     Route::get('guardados', [ReportePagosGastoComunController::class, 'guardados']);
+    Route::get('unidades', [GastosComunesAdminController::class, 'unidadesMulta']);
+    Route::get('unidades/{unidad}/historial-pdf', [HistorialGastoComunUnidadController::class, 'vistaPrevia'])
+        ->whereNumber('unidad');
     Route::get('guardados/{tipo}/{clave}/descargar', [ReportePagosGastoComunController::class, 'descargarGuardado'])
         ->where('tipo', 'diario|mensual')
         ->where('clave', '[0-9]{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?');

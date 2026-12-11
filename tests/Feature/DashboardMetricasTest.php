@@ -367,6 +367,8 @@ class DashboardMetricasTest extends TestCase
         $reserva = Reserva::factory()->create([
             'proyecto_id' => $proyecto->getKey(),
             'instalacion_extra_id' => $instalacion->getKey(),
+            // Fecha propia: la instalación se reutiliza y (instalación, fecha) es única.
+            'fecha' => now()->addDays(30 + $secuencia)->format('Y-m-d'),
         ]);
 
         PagoReserva::query()->create([

@@ -109,10 +109,12 @@ trait EstilosPdfReporte
 
     /**
      * Columnas verticales con su valor encima y la etiqueta debajo.
+     * Un tercer elemento `true` en el par pinta la columna como alerta (rojo).
      *
-     * @param  array<int, array{0: string, 1: int}>  $serie
+     * @param  array<int, array{0: string, 1: int, 2?: bool}>  $serie
+     * @param  (callable(int): string)|null  $formato  texto del valor (por defecto, el número)
      */
-    private function graficoColumnas(string $titulo, array $serie): string
+    private function graficoColumnas(string $titulo, array $serie, ?callable $formato = null, string $nota = ''): string
     {
         $maximo = max([0, ...array_map(static fn (array $par): int => $par[1], $serie)]);
         if ($serie === [] || $maximo === 0) {
@@ -125,11 +127,14 @@ trait EstilosPdfReporte
         $columnas = '';
         $etiquetas = '';
 
-        foreach ($serie as [$etiqueta, $valor]) {
+        foreach ($serie as $par) {
+            [$etiqueta, $valor] = $par;
+            $clase = ($par[2] ?? false) ? 'col-barra col-barra-alerta' : 'col-barra';
+            $texto = $formato !== null ? $formato($valor) : (string) $valor;
             $altura = $valor > 0 ? max(2, (int) round($valor * $alturaMaxima / $maximo)) : 0;
-            $valores .= '<td class="col-valor" style="width:'.$ancho.'%">'.($valor > 0 ? $valor : '').'</td>';
+            $valores .= '<td class="col-valor" style="width:'.$ancho.'%">'.($valor > 0 ? e($texto) : '').'</td>';
             $columnas .= '<td class="col-celda" style="height:'.$alturaMaxima.'px">'
-                .($altura > 0 ? '<div class="col-barra" style="height:'.$altura.'px"></div>' : '')
+                .($altura > 0 ? '<div class="'.$clase.'" style="height:'.$altura.'px"></div>' : '')
                 .'</td>';
             $etiquetas .= '<td class="col-etiqueta">'.e($etiqueta).'</td>';
         }
@@ -137,6 +142,7 @@ trait EstilosPdfReporte
         return '<div class="grafico">'
             .'<div class="comparativa-titulo">'.e($titulo).'</div>'
             .'<table class="columnas"><tr>'.$valores.'</tr><tr>'.$columnas.'</tr><tr>'.$etiquetas.'</tr></table>'
+            .($nota !== '' ? '<div class="grafico-nota">'.$nota.'</div>' : '')
             .'</div>';
     }
 
@@ -144,8 +150,9 @@ trait EstilosPdfReporte
      * Barras horizontales para rankings: etiqueta, barra y valor.
      *
      * @param  array<int, array{0: string, 1: int}>  $serie
+     * @param  (callable(int): string)|null  $formato  texto del valor (por defecto, el número)
      */
-    private function graficoBarras(string $titulo, array $serie): string
+    private function graficoBarras(string $titulo, array $serie, ?callable $formato = null): string
     {
         $maximo = max([0, ...array_map(static fn (array $par): int => $par[1], $serie)]);
         if ($serie === [] || $maximo === 0) {
@@ -158,7 +165,7 @@ trait EstilosPdfReporte
             $filas .= '<tr>'
                 .'<td class="barras-etiqueta">'.e($etiqueta).'</td>'
                 .'<td class="barras-pista"><div class="barras-relleno" style="width:'.$porcentaje.'%"></div></td>'
-                .'<td class="barras-valor">'.$valor.'</td>'
+                .'<td class="barras-valor">'.e($formato !== null ? $formato($valor) : (string) $valor).'</td>'
                 .'</tr>';
         }
 
@@ -221,6 +228,9 @@ trait EstilosPdfReporte
             .columnas .col-valor { font-size: 6.5px; color: #334155; vertical-align: bottom; height: 9px; }
             .columnas .col-celda { vertical-align: bottom; border-bottom: 0.5px solid #94a3b8; }
             .col-barra { background: #2563eb; width: 80%; margin: 0 auto; }
+            .col-barra-alerta { background: #dc2626; }
+            .grafico-nota { font-size: 7.5px; color: #64748b; margin-top: 3px; }
+            .punto-azul { background: #2563eb; }
             .columnas .col-etiqueta { font-size: 6px; color: #64748b; padding-top: 2px; }
             .barras { border-collapse: collapse; margin: 0; }
             .barras td, .barras tr:nth-child(even) td { border: none; background: none; padding: 2px 4px; vertical-align: middle; }
