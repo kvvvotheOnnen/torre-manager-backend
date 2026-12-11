@@ -117,6 +117,55 @@ class RegistroResidenteTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_rut_existente_guardado_con_puntos_es_rechazado_sin_error_500(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        User::factory()->create(['email' => 'otro@example.test', 'rut' => '12.345.678-5']);
+
+        $this->postJson('/api/registro/solicitud', $this->payload($proyecto, $unidad))
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'El RUT ya está asociado a otro correo registrado.');
+
+        $this->assertDatabaseCount('usuarios', 1);
+        $this->assertDatabaseCount('solicitudes_residente', 0);
+    }
+
+    public function test_rut_con_puntos_en_el_formulario_detecta_duplicado(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        User::factory()->create(['email' => 'otro@example.test', 'rut' => '12345678-5']);
+        $payload = $this->payload($proyecto, $unidad);
+        $payload['personas'][0]['rut'] = '12.345.678-5';
+
+        $this->postJson('/api/registro/solicitud', $payload)->assertStatus(422);
+        $this->assertDatabaseCount('usuarios', 1);
+    }
+
+    public function test_rut_se_guarda_normalizado(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        $payload = $this->payload($proyecto, $unidad);
+        $payload['personas'][0]['rut'] = '12.345.678-5';
+
+        $this->postJson('/api/registro/solicitud', $payload)->assertCreated();
+
+        $this->assertDatabaseHas('usuarios', ['email' => 'principal@example.test', 'rut' => '12345678-5']);
+        $this->assertDatabaseHas('solicitud_residente_personas', [
+            'email' => 'principal@example.test',
+            'rut' => '12345678-5',
+        ]);
+    }
+
+    public function test_email_existente_con_otras_mayusculas_es_rechazado(): void
+    {
+        [$proyecto, $unidad] = $this->estructura();
+        User::factory()->create(['email' => 'Principal@Example.test']);
+
+        $this->postJson('/api/registro/solicitud', $this->payload($proyecto, $unidad))
+            ->assertStatus(409);
+        $this->assertDatabaseCount('usuarios', 1);
+    }
+
     public function test_rut_invalido_es_rechazado(): void
     {
         [$proyecto, $unidad] = $this->estructura();

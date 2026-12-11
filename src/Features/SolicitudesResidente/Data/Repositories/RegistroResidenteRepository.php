@@ -7,6 +7,8 @@ use App\Models\SolicitudResidente as SolicitudResidenteModel;
 use App\Models\User;
 use Features\Acceso\Domain\Entities\TipoVinculo;
 use Features\Auth\Domain\Entities\Rol;
+use Features\Auth\Domain\Exceptions\RutInvalidoException;
+use Features\Auth\Domain\ValueObjects\Rut;
 use Features\Dashboard\Domain\Entities\ModuloGeneral;
 use Features\SolicitudesResidente\Domain\Entities\DatosRegistroResidente;
 use Features\SolicitudesResidente\Domain\Entities\EstadoSolicitud;
@@ -14,8 +16,11 @@ use Features\SolicitudesResidente\Domain\Entities\MascotaRegistro;
 use Features\SolicitudesResidente\Domain\Entities\OrigenSolicitud;
 use Features\SolicitudesResidente\Domain\Entities\ProyectoRegistro;
 use Features\SolicitudesResidente\Domain\Entities\UnidadRegistro;
+use Features\SolicitudesResidente\Domain\Exceptions\SolicitudDuplicadaException;
+use Features\SolicitudesResidente\Domain\Exceptions\SolicitudInvalidaException;
 use Features\SolicitudesResidente\Domain\Repositories\RegistroResidenteRepositoryInterface;
 use Features\Superadmin\Domain\Entities\EstadoProyecto;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 final class RegistroResidenteRepository implements RegistroResidenteRepositoryInterface
@@ -88,12 +93,23 @@ final class RegistroResidenteRepository implements RegistroResidenteRepositoryIn
 
     public function existeEmail(string $email): bool
     {
-        return User::query()->where('email', $email)->exists();
+        return User::query()
+            ->whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])
+            ->exists();
     }
 
+    /**
+     * Compara sin puntos ni espacios: hay RUT guardados con formato
+     * (12.345.678-5) y el caso de uso consulta el valor normalizado.
+     */
     public function existeRut(string $rut): bool
     {
-        return User::query()->where('rut', $rut)->exists();
+        return User::query()
+            ->whereRaw(
+                "upper(replace(replace(rut, '.', ''), ' ', '')) = ?",
+                [self::normalizarRut($rut)],
+            )
+            ->exists();
     }
 
     /** @return string[] */
@@ -116,6 +132,21 @@ final class RegistroResidenteRepository implements RegistroResidenteRepositoryIn
 
     public function crearCuentaYSolicitud(DatosRegistroResidente $datos): string
     {
+        try {
+            return $this->crearEnTransaccion($datos);
+        } catch (UniqueConstraintViolationException $exception) {
+            // Respaldo ante registros simultáneos: el caso de uso ya valida
+            // duplicados, pero el índice único es la última barrera.
+            if (str_contains($exception->getMessage(), 'rut')) {
+                throw SolicitudInvalidaException::porRutAsociadoAOtroCorreo();
+            }
+
+            throw new SolicitudDuplicadaException('El correo ya está registrado en la plataforma.');
+        }
+    }
+
+    private function crearEnTransaccion(DatosRegistroResidente $datos): string
+    {
         return DB::transaction(function () use ($datos): string {
             $principal = $datos->principal();
 
@@ -127,7 +158,7 @@ final class RegistroResidenteRepository implements RegistroResidenteRepositoryIn
                     ? Rol::Propietario->value
                     : Rol::Residente->value,
                 'proyecto_id' => null,
-                'rut' => $principal->rut(),
+                'rut' => self::normalizarRut($principal->rut()),
                 'telefono' => $principal->telefono(),
                 'telefono_emergencia' => $principal->telefonoEmergencia(),
                 'nombre_emergencia' => $principal->nombreEmergencia(),
@@ -146,7 +177,7 @@ final class RegistroResidenteRepository implements RegistroResidenteRepositoryIn
                 $solicitud->personas()->create([
                     'usuario_id' => $persona->esPrincipal() ? $usuario->getKey() : null,
                     'nombre' => $persona->nombre(),
-                    'rut' => $persona->rut(),
+                    'rut' => self::normalizarRut($persona->rut()),
                     'email' => $persona->email(),
                     'telefono' => $persona->telefono(),
                     'telefono_emergencia' => $persona->telefonoEmergencia(),
@@ -162,6 +193,15 @@ final class RegistroResidenteRepository implements RegistroResidenteRepositoryIn
 
             return (string) $solicitud->getKey();
         });
+    }
+
+    private static function normalizarRut(string $rut): string
+    {
+        try {
+            return Rut::desde($rut)->valor();
+        } catch (RutInvalidoException) {
+            return strtoupper(str_replace(['.', ' '], '', trim($rut)));
+        }
     }
 
     private function guardarMascotaDeSolicitud(int|string $solicitudId, MascotaRegistro $mascota): void
